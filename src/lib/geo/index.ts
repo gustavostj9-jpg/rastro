@@ -147,3 +147,34 @@ export function estimateDurationMin(distanceM: number, gainM: number | null, los
 
 const CARDINALS = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'];
 export const cardinal = (b: number) => CARDINALS[Math.round((((b % 360) + 360) % 360) / 45) % 8]!;
+
+/** Douglas-Peucker: tira pontos que mudam o traçado menos que `toleranceM`. Mantém a altitude. */
+export function simplifyLine(line: Position[], toleranceM = 3): Position[] {
+  if (line.length < 3) return line;
+  const keep = new Uint8Array(line.length);
+  keep[0] = keep[line.length - 1] = 1;
+  const stack: [number, number][] = [[0, line.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop()!;
+    let far = -1, best = toleranceM;
+    for (let i = a + 1; i < b; i++) {
+      const d = projectOnSegment(toLatLon(line[i]!), toLatLon(line[a]!), toLatLon(line[b]!)).d;
+      if (d > best) { best = d; far = i; }
+    }
+    if (far > 0) { keep[far] = 1; stack.push([a, far], [far, b]); }
+  }
+  return line.filter((_, i) => keep[i]);
+}
+
+/** Fração de `line` que passa a até `withinM` de `other`. */
+export function overlap(line: Position[][], other: Position[][], withinM = 40, samples = 25): number {
+  const pts = line.flat();
+  if (!pts.length) return 0;
+  const target = other.map((l) => l.map(toLatLon));
+  let hit = 0;
+  for (let i = 0; i < samples; i++) {
+    const p = toLatLon(pts[Math.round((i / (samples - 1)) * (pts.length - 1))]!);
+    if ((nearestOnLines(p, target)?.distanceM ?? Infinity) <= withinM) hit++;
+  }
+  return hit / samples;
+}

@@ -2,6 +2,7 @@ import 'server-only';
 import type { BBox, PointOfInterest, ProviderReport, Trail, TrailSearchResult, TrailUpdate } from '@/types';
 import { enrichElevation } from '@/lib/elevation/ign';
 import { DemoProvider } from './demo';
+import { GeotrekProvider, RANDO66 } from './geotrek';
 import { mergeTrails } from './merge';
 import { OsmProvider } from './osm';
 import { diffUpdate, type NearbyQuery, type TrailProvider } from './types';
@@ -11,7 +12,7 @@ const TIMEOUT_MS = 24_000;
 /** Para adicionar uma fonte, implemente TrailProvider e inclua aqui. Nada mais muda. */
 function createProviders(): TrailProvider[] {
   const list: TrailProvider[] = [];
-  // Fase 3: fontes oficiais (parques, departamentos, data.gouv.fr) entram aqui, com kind: 'official'.
+  if (process.env.ENABLE_RANDO66 !== 'false') list.push(new GeotrekProvider(RANDO66, process.env.APP_USER_AGENT || 'Rastro/0.1'));
   if (process.env.ENABLE_OSM !== 'false') {
     const urls = (process.env.OVERPASS_URLS || 'https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter')
       .split(',').map((u) => u.trim()).filter(Boolean);

@@ -90,6 +90,7 @@ export function ingestFix(
     point,
     activity: {
       ...activity, gainM, lossM, altitudeRef, altitudeSmooth,
+      maxAltitudeM: altitudeSmooth == null ? activity.maxAltitudeM ?? null : Math.max(activity.maxAltitudeM ?? -Infinity, altitudeSmooth),
       // Deslocamento feito em pausa não é caminhada registrada; perda de sinal conta a reta (mínimo real).
       distanceM: activity.distanceM + (gap === 'paused' ? 0 : step),
       pointCount: activity.pointCount + 1,

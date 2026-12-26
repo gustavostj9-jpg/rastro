@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { BBox, Difficulty, LatLon, PointOfInterest, ProviderReport, RouteShape, Terrain, Trail } from '@/types';
+import type { BBox, Difficulty, LatLon, PointOfInterest, ProviderReport, RouteShape, Terrain, Trail, TrailTaste } from '@/types';
 import { api } from '@/lib/api/client';
 import { bboxOf, distance, inBBox, padBBox, toLatLon } from '@/lib/geo';
 import { DEFAULT_CENTER } from '@/lib/maps/defaults';
@@ -13,8 +13,9 @@ export interface Filters {
   difficulty: Difficulty[];
   terrain: Terrain[];
   shape: RouteShape[];
+  officialOnly: boolean;
 }
-export const NO_FILTERS: Filters = { maxDistanceKm: null, maxDurationH: null, maxGainM: null, difficulty: [], terrain: [], shape: [] };
+export const NO_FILTERS: Filters = { maxDistanceKm: null, maxDurationH: null, maxGainM: null, difficulty: [], terrain: [], shape: [], officialOnly: false };
 
 interface TrailsState {
   center: LatLon;
@@ -37,11 +38,21 @@ export const useTrails = create<TrailsState>()(() => ({
 }));
 
 export const activeFilters = (f: Filters) =>
-  [f.maxDistanceKm, f.maxDurationH, f.maxGainM].filter((v) => v != null).length + [f.difficulty, f.terrain, f.shape].filter((v) => v.length).length;
+  [f.maxDistanceKm, f.maxDurationH, f.maxGainM].filter((v) => v != null).length + [f.difficulty, f.terrain, f.shape].filter((v) => v.length).length + Number(f.officialOnly);
+
+/** A trilha combina com o que a pessoa disse gostar? null = ela não disse nada. */
+export function matchesTaste(t: Trail, taste: TrailTaste): boolean | null {
+  if (!taste.difficulty.length && !taste.shape.length && taste.maxDistanceKm == null && taste.maxGainM == null) return null;
+  return (!taste.difficulty.length || taste.difficulty.includes(t.difficulty)) && (!taste.shape.length || taste.shape.includes(t.shape))
+    && (taste.maxDistanceKm == null || t.distanceM <= taste.maxDistanceKm * 1000)
+    // Sem desnível informado não dá para dizer que combina com quem quer pouca subida.
+    && (taste.maxGainM == null || (t.elevation.gainM != null && t.elevation.gainM <= taste.maxGainM));
+}
 
 export function applyFilters(trails: Trail[], f: Filters): { shown: Trail[]; unknownGain: number } {
   let unknownGain = 0;
   const shown = trails.filter((t) => {
+    if (f.officialOnly && t.source.kind !== 'official') return false;
     if (f.maxDistanceKm != null && t.distanceM > f.maxDistanceKm * 1000) return false;
     if (f.maxDurationH != null && t.durationMin > f.maxDurationH * 60) return false;
     if (f.difficulty.length && !f.difficulty.includes(t.difficulty)) return false;

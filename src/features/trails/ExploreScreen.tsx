@@ -10,14 +10,18 @@ import { fmtDistance, fmtDuration, fmtMeters, SHAPE_LABEL } from '@/lib/geo/form
 import { DEFAULT_REGION } from '@/lib/maps/defaults';
 import { go } from '@/lib/router';
 import { useSession } from '@/lib/session/store';
-import { activeFilters, applyFilters, searchTrails, useTrails } from './store';
+import { activeFilters, applyFilters, matchesTaste, searchTrails, useTrails } from './store';
 
 export function ExploreScreen() {
   const { center, fromGps, trails, loading, error, savedOnly, sources, filters, details } = useTrails();
   const { fix, gpsOn, gpsError } = useSession();
   const map = useUi((s) => s.map);
   const [open, setOpen] = useState(true);
-  const { shown, unknownGain } = applyFilters(trails, filters);
+  const { taste, pace } = useSession((s) => s.prefs);
+  const filtered = applyFilters(trails, filters);
+  const { unknownGain } = filtered;
+  // Ordem estável: as que combinam primeiro, e dentro de cada grupo a mais próxima.
+  const shown = [...filtered.shown].sort((a, b) => Number(matchesTaste(b, taste) === true) - Number(matchesTaste(a, taste) === true));
   const n = activeFilters(filters);
 
   // Primeira busca, e de novo quando a pessoa aparece longe do ponto da última.
@@ -71,23 +75,25 @@ export function ExploreScreen() {
           {!loading && !shown.length && (n
             ? <p>Nenhuma trilha com esses filtros. <button className="link" onClick={() => openModal('filters')}>Mudar filtros</button></p>
             : <p>Nenhuma trilha encontrada aqui. Mova o mapa e toque em “Buscar nesta área”.</p>)}
-          <ul>{shown.map((t) => <li key={t.id}><TrailRow trail={details[t.id] ?? t} from={fix} /></li>)}</ul>
+          <ul>{shown.map((t) => <li key={t.id}><TrailRow trail={details[t.id] ?? t} from={fix} pace={pace} match={matchesTaste(details[t.id] ?? t, taste) === true} /></li>)}</ul>
         </div>
       </section>
     </>
   );
 }
 
-function TrailRow({ trail: t, from }: { trail: Trail; from: { lat: number; lon: number } | null }) {
+function TrailRow({ trail: t, from, pace, match }: { trail: Trail; from: { lat: number; lon: number } | null; pace: number; match: boolean }) {
   return (
     <button className="trail" onClick={() => go('trilha', t.id)}>
       <h3>{t.name}</h3>
       <p className="facts num">
-        <span>{fmtDistance(t.distanceM)}</span><span>{fmtDuration(t.durationMin)}{t.elevation.gainM == null && ', sem contar as subidas'}</span>
+        <span>{fmtDistance(t.distanceM)}</span><span>{fmtDuration(t.durationMin * pace)}{t.elevation.gainM == null && ', sem contar as subidas'}</span>
         {t.elevation.gainM != null && <span>↑ {fmtMeters(t.elevation.gainM)}</span>}
         {from && <span>a {fmtDistance(distance(from, toLatLon(t.start)))} de você</span>}
       </p>
       <p className="tags">
+        {match && <span className="tag match">Combina com você</span>}
+        {t.source.kind === 'official' && <span className="tag official">Oficial</span>}
         {t.source.kind === 'demo' && <span className="tag demo">Trilha fictícia</span>}
         <StatusTag value={t.status} /><DifficultyTag value={t.difficulty} estimated={t.difficultyEstimated} /><span className="tag">{SHAPE_LABEL[t.shape]}</span>
       </p>

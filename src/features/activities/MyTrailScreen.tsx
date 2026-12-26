@@ -18,7 +18,9 @@ import { listRegions } from '@/lib/offline/regions';
 import { go } from '@/lib/router';
 import { pause, resume, startActivity, stopReturn } from '@/lib/session/recorder';
 import { useSession } from '@/lib/session/store';
-import { useSync } from '@/lib/sync/engine';
+import { ProfileTabs } from '@/components/ProfileTabs';
+import { deleteFromCloud, useAccount } from '@/lib/account/store';
+import { useWeather } from '@/lib/weather/store';
 
 export function MyTrailScreen() {
   const active = useSession((s) => !!s.activity);
@@ -69,6 +71,7 @@ function Guidance() {
 
 function Live() {
   const { activity, trail, points, fix, gpsError, trailProgressM, returnPath, guidance, recovered } = useSession();
+  const live = useWeather((s) => s.live);
   const now = useNow(1000);
   const [more, setMore] = useState(false);
   const back = useMemo(() => (returnPath ? null : buildReturnPath(points).lengthM), [points, returnPath]);
@@ -98,6 +101,7 @@ function Live() {
         </div>
         <div className="lead">
           <Guidance />
+          {live[0] && <Note tone={live[0].level === 'danger' ? 'danger' : 'warn'} title={live[0].title}>{more ? live[0].detail : null}</Note>}
           {gpsError && gpsError !== 'timeout' && <Note tone="danger" title="Sem GPS" action={<button className="link" onClick={turnOnGps}>Tentar</button>}>{GPS_ERROR_TEXT[gpsError]}</Note>}
           {!gpsError && quality === 'poor' && <Note title={`GPS impreciso: ±${Math.round(fix!.accuracy)} m`}>A posição pode estar errada. Confie no terreno e na sinalização.</Note>}
           {!gpsError && fix && quality === 'none' && <Note title={`Sem sinal há ${Math.round(age / 1000)} s`}>O ponto no mapa é a última posição conhecida.</Note>}
@@ -137,7 +141,8 @@ function Live() {
 function History() {
   const [list, setList] = useState<Activity[] | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
-  const { pending, uploadsUnavailable } = useSync();
+  const user = useAccount((s) => s.user);
+  const backup = useSession((s) => s.prefs.cloudBackup);
   const load = () => listActivities().then((l) => setList(l.filter((a) => a.status === 'finished'))).catch(() => setList([]));
   useEffect(() => { void load(); }, []);
 
@@ -153,7 +158,8 @@ function History() {
   };
   return (
     <div className="page">
-      <div className="page-head"><h1>Minha Trilha</h1></div>
+      <h1>Minha Trilha</h1>
+      <ProfileTabs current="minha-trilha" />
       <div className="block">
         <h2>Nenhuma atividade em andamento</h2>
         <button className="btn" onClick={() => go('')}>Escolher uma trilha</button>
@@ -170,12 +176,12 @@ function History() {
               <p className="facts num"><span>{fmtDistance(a.distanceM)}</span><span>{fmtClock(activeMs(a, a.endedAt ?? 0))}</span><span>↑ {fmtMeters(a.gainM)}</span></p>
               <p className="muted small">{fmtDateTime(a.startedAt)}{a.syncedAt ? ', sincronizada' : ', só neste aparelho'}</p>
               {asking === a.id
-                ? <div className="btns" style={{ marginTop: 10 }}><button className="btn stop" onClick={() => void deleteActivity(a.id).then(load)}>Apagar</button><button className="btn alt" onClick={() => setAsking(null)}>Manter</button></div>
+                ? <div className="btns" style={{ marginTop: 10 }}><button className="btn stop" onClick={() => void deleteActivity(a.id).then(() => { if (a.syncedAt && user) void deleteFromCloud(a.id).catch(() => toast('Apagada aqui, mas ainda está na nuvem.')); return load(); })}>Apagar</button><button className="btn alt" onClick={() => setAsking(null)}>Manter</button></div>
                 : <div className="btns" style={{ marginTop: 10 }}><button className="btn alt" onClick={() => void exportGpx(a)}><Download size={20} aria-hidden />GPX</button><button className="btn alt" onClick={() => setAsking(a.id)}><Trash2 size={20} aria-hidden />Apagar</button></div>}
             </li>
           ))}
         </ul>
-        {uploadsUnavailable && pending > 0 && <p className="small muted">O envio à nuvem ainda não está configurado neste servidor. Exporte o GPX para ter uma cópia.</p>}
+        {!backup && !!list?.length && <p className="small muted">Guardadas só neste aparelho. Ligue a cópia na aba Conta ou exporte o GPX.</p>}
       </div>
     </div>
   );

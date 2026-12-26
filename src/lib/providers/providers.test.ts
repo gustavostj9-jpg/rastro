@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Position, Trail } from '@/types';
 import { geometryLength } from '@/lib/geo';
 import { DemoProvider } from './demo';
+import { normalizeTrek, RANDO66, type GeotrekTrek } from './geotrek';
 import { mergeTrails } from './merge';
 import { nameTrails } from './naming';
 import { normalizePoi, normalizeRelation, OsmProvider, stitch, type OverpassElement } from './osm';
@@ -80,6 +81,32 @@ describe('OpenStreetMap', () => {
   });
   it('recusa id malformado sem consultar a rede', async () => {
     expect(await new OsmProvider(['http://invalido'], 'x').getTrail('osm:relation:1);out;', signal)).toBeNull();
+  });
+});
+
+describe('Rando66 (Geotrek)', () => {
+  // Medidas reais da trilha 306056; traçado reduzido.
+  const trek: GeotrekTrek = {
+    id: 306056, name: 'Au fil du chemin rural, depuis La Bastide', difficulty: 2, duration: 4.25, length_2d: 10101.6, ascent: 606, descent: -606, min_elevation: 605, max_elevation: 856,
+    route: 2, departure: 'Entrée du village, La Bastide', labels: [2], update_datetime: '2026-06-29T14:25:58+02:00', published: true,
+    geometry: { type: 'LineString', coordinates: [[2.5875236, 42.5467706, 605.2], [2.5900001, 42.5500004, 700], [2.60, 42.56, 856], [2.5875236, 42.5467706, 605]] },
+  };
+  it('usa medidas oficiais e aponta para a página da fonte', () => {
+    const t = normalizeTrek(trek, RANDO66)!;
+    expect(t).toMatchObject({ id: 'rando66:306056', distanceM: 10102, durationMin: 255, shape: 'out_and_back', difficulty: 'easy', difficultyEstimated: false, status: 'unknown', officialSourceUrl: 'https://rando66.fr/trek/306056' });
+    expect(t.elevation).toMatchObject({ gainM: 606, lossM: 606, maxM: 856 });
+    expect(t.elevation.profile.length).toBeGreaterThan(2);
+    expect(t.warnings[0]).toMatchObject({ official: true, title: 'Área com risco de incêndio' });
+  });
+  it('ignora trilha despublicada ou sem traçado', () => {
+    expect(normalizeTrek({ ...trek, published: false }, RANDO66)).toBeNull();
+    expect(normalizeTrek({ ...trek, geometry: null }, RANDO66)).toBeNull();
+  });
+  it('vence a mesma trilha do OpenStreetMap, mesmo com outro nome', () => {
+    const official = normalizeTrek(trek, RANDO66)!;
+    const osm: Trail = { ...official, id: 'osm:relation:1', name: 'PR 12', source: { id: 'osm', label: 'OSM', kind: 'community' } };
+    const far: Trail = { ...osm, id: 'osm:relation:2', geometry: { type: 'MultiLineString', coordinates: [[[2.5875, 42.5467], [2.57, 42.53]]] } };
+    expect(mergeTrails([osm, far, official]).map((t) => t.id)).toEqual(['rando66:306056', 'osm:relation:2']);
   });
 });
 

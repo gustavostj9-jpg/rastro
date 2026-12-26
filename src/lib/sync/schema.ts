@@ -13,6 +13,8 @@ export const activitySchema = z.object({
   id: z.string().min(8).max(64), trailId: z.string().max(200).nullable(), name: z.string().max(200),
   status: z.literal('finished'), startedAt: z.number().int(), endedAt: z.number().int(),
   distanceM: z.number().min(0), gainM: z.number().min(0), lossM: z.number().min(0), pointCount: z.number().int().min(0),
+  pausedMs: z.number().min(0).default(0), maxAltitudeM: z.number().nullish(), trailCompleted: z.boolean().optional(), usedReturn: z.boolean().optional(), checklistReady: z.boolean().optional(),
+  trailMeta: z.object({ sourceKind: z.enum(['official', 'community', 'demo']), difficulty: z.enum(['easy', 'moderate', 'hard', 'expert', 'unknown']), distanceM: z.number() }).optional(),
 });
 export const markerSchema = z.object({
   id: z.string().min(8).max(64), kind: z.enum(['car', 'camp', 'water', 'danger', 'shelter', 'meeting', 'other']),

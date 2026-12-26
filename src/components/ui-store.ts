@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { BBox, LatLon } from '@/types';
 import type { MapController } from '@/lib/maps/controller';
 
-export type Modal = 'emergency' | 'settings' | 'filters' | 'marker' | 'legend' | 'return' | 'finish' | { poi: string } | { marker: string } | null;
+export type Modal = 'emergency' | 'settings' | 'filters' | 'marker' | 'legend' | 'return' | 'finish' | { poi: string } | { marker: string } | { report: string; name: string } | { photo: string } | null;
 
 interface UiState {
   modal: Modal;

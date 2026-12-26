@@ -111,7 +111,7 @@ describe('checklist do Modo Expedição', () => {
     const region = await downloadRegion(planTrail(trail), pkg([trail]), ok);
     const real: Trail = { ...trail, source: { id: 'p', label: 'Parque', kind: 'official' }, lastChecked: new Date(now - 2 * 86_400_000).toISOString() };
     return {
-      now, appCached: true, gpsError: null, trail: real, trailSaved: true, region, guideSaved: true, battery: 0.72, charging: false, freeBytes: 1e9,
+      now, appCached: true, gpsError: null, trail: real, trailSaved: true, region, guideSaved: true, battery: 0.72, charging: false, freeBytes: 1e9, weather: { risks: [], fetchedAt: now },
       fix: { lat: 42, lon: 2, accuracy: 8, altitude: null, altitudeAccuracy: null, speed: null, heading: null, timestamp: now }, ...o,
     };
   };
@@ -129,6 +129,12 @@ describe('checklist do Modo Expedição', () => {
     const f = await facts();
     expect(evaluateChecklist({ ...f, trail: { ...f.trail!, status: 'closed' } }).ready).toBe(false);
     expect(evaluateChecklist({ ...f, fix: { ...f.fix!, accuracy: 80 } }).ready).toBe(false);
+  });
+  it('tempo ruim avisa, mas a decisão é da pessoa', async () => {
+    const r = evaluateChecklist(await facts({ weather: { fetchedAt: now, risks: [{ id: 'storm', level: 'danger', title: 'Trovoada prevista às 15:00', detail: 'x', at: null }] } }));
+    expect(r.ready).toBe(true);
+    expect(r.items.find((i) => i.id === 'weather')).toMatchObject({ status: 'warn', label: 'Trovoada prevista às 15:00' });
+    expect(evaluateChecklist(await facts({ weather: null })).items.find((i) => i.id === 'weather')!.status).toBe('warn');
   });
   it('sem API de bateria (iPhone), avisa mas não bloqueia', async () => {
     const r = evaluateChecklist(await facts({ battery: undefined }));

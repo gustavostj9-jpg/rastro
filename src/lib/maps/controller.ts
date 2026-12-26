@@ -80,7 +80,7 @@ export class MapController {
       attributionControl: false, dragRotate: false, pitchWithRotate: false,
     });
     this.map.touchZoomRotate.disableRotation();
-    this.map.addControl(new AttributionControl({ compact: true, customAttribution: 'Trilhas: © colaboradores do OpenStreetMap (ODbL)' }), 'top-left');
+    this.map.addControl(new AttributionControl({ compact: true, customAttribution: 'Trilhas: © OpenStreetMap (ODbL), Rando66' }), 'top-left');
     this.map.addControl(new ScaleControl({ maxWidth: 90, unit: 'metric' }), 'top-left');
 
     this.userEl = document.createElement('div');

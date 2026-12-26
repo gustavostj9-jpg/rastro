@@ -1,144 +1,72 @@
--- Modelo de referência para PostgreSQL 15+. Ainda NÃO é usado pelo app:
--- ele entra quando você implementar SyncRepository (src/lib/sync/repository.ts) com seu banco.
--- Com PostGIS, troque as colunas jsonb de geometria por geography(MultiLineString) e use índice GiST.
+-- Banco do Rastro (PostgreSQL 14+). Aplicado por scripts/migrate.mjs a cada build.
+-- Tudo aqui precisa poder rodar de novo sem estragar nada: só "if not exists".
 
-create table app_user (
-  id          uuid primary key default gen_random_uuid(),
-  email       text unique,
-  created_at  timestamptz not null default now()
+-- Contas (formato da biblioteca better-auth 1.7).
+create table if not exists "user" ("id" text primary key, "name" text not null, "email" text not null unique, "emailVerified" boolean not null, "image" text, "createdAt" timestamptz default current_timestamp not null, "updatedAt" timestamptz default current_timestamp not null);
+create table if not exists "session" ("id" text primary key, "expiresAt" timestamptz not null, "token" text not null unique, "createdAt" timestamptz default current_timestamp not null, "updatedAt" timestamptz not null, "ipAddress" text, "userAgent" text, "userId" text not null references "user" ("id") on delete cascade);
+create table if not exists "account" ("id" text primary key, "accountId" text not null, "providerId" text not null, "userId" text not null references "user" ("id") on delete cascade, "accessToken" text, "refreshToken" text, "idToken" text, "accessTokenExpiresAt" timestamptz, "refreshTokenExpiresAt" timestamptz, "scope" text, "password" text, "createdAt" timestamptz default current_timestamp not null, "updatedAt" timestamptz not null);
+create table if not exists "verification" ("id" text primary key, "identifier" text not null, "value" text not null, "expiresAt" timestamptz not null, "createdAt" timestamptz default current_timestamp not null, "updatedAt" timestamptz default current_timestamp not null);
+create table if not exists "rateLimit" ("id" text primary key, "key" text not null unique, "count" integer not null, "lastRequest" bigint not null);
+create index if not exists "session_userId_idx" on "session" ("userId");
+create index if not exists "account_userId_idx" on "account" ("userId");
+create index if not exists "verification_identifier_idx" on "verification" ("identifier");
+
+create table if not exists user_preferences (
+  user_id     text primary key references "user" ("id") on delete cascade,
+  data        jsonb not null,
+  changed_at  bigint not null
 );
 
-create table trail_source (
-  id        text primary key,
-  label     text not null,
-  kind      text not null check (kind in ('official','community','demo')),
-  licence   text,
-  base_url  text
-);
-
-create table trail (
-  id                   text primary key,
-  source_id            text not null references trail_source(id),
-  external_id          text not null,
-  official_source_url  text,
-  name                 text not null,
-  summary              text not null default '',
-  region               text not null default '',
-  country_code         char(2) not null,
-  status               text not null check (status in ('open','partially_closed','closed','unknown')),
-  difficulty           text not null check (difficulty in ('easy','moderate','hard','expert','unknown')),
-  difficulty_estimated boolean not null default false,
-  shape                text not null check (shape in ('loop','out_and_back','one_way','branched')),
-  terrain              text not null,
-  distance_m           integer not null,
-  duration_min         integer not null,
-  gain_m               integer,
-  loss_m               integer,
-  start_lat            double precision not null,
-  start_lon            double precision not null,
-  version              text not null,
-  last_updated         timestamptz,
-  last_checked         timestamptz not null default now(),
-  unique (source_id, external_id)
-);
-create index trail_start_idx on trail (start_lat, start_lon);
-
-create table trail_geometry (
-  trail_id  text not null references trail(id) on delete cascade,
-  version   text not null,
-  geometry  jsonb not null,
-  profile   jsonb,
-  primary key (trail_id, version)
-);
-
-create table trail_warning (
-  id            text primary key,
-  trail_id      text not null references trail(id) on delete cascade,
-  severity      text not null check (severity in ('info','caution','danger')),
-  title         text not null,
-  detail        text,
-  source        text not null,
-  official      boolean not null default false,
-  lat           double precision,
-  lon           double precision,
-  updated_at    timestamptz not null,
-  last_checked  timestamptz not null default now()
-);
-create index trail_warning_trail_idx on trail_warning (trail_id);
-
-create table point_of_interest (
-  id            text primary key,
-  source_id     text not null references trail_source(id),
-  kind          text not null,
-  name          text not null,
-  note          text,
-  lat           double precision not null,
-  lon           double precision not null,
-  version       text not null,
-  last_updated  timestamptz,
-  last_checked  timestamptz not null default now()
-);
-create index poi_pos_idx on point_of_interest (lat, lon);
-
-create table offline_package (
-  version       text primary key,
-  trail_id      text references trail(id) on delete cascade,
-  bbox          double precision[] not null check (cardinality(bbox) = 4),
-  generated_at  timestamptz not null default now()
-);
-
--- Regiões baixadas ficam no aparelho; esta tabela só serve para restaurar a lista em outro telefone.
-create table offline_region (
-  id               uuid primary key default gen_random_uuid(),
-  user_id          uuid not null references app_user(id) on delete cascade,
-  name             text not null,
-  bbox             double precision[] not null check (cardinality(bbox) = 4),
-  max_zoom         smallint not null,
-  package_version  text references offline_package(version) on delete set null,
-  created_at       timestamptz not null default now()
-);
-
-create table activity (
-  id           text not null,
-  user_id      uuid not null references app_user(id) on delete cascade,
-  trail_id     text references trail(id) on delete set null,
-  name         text not null,
-  started_at   timestamptz not null,
-  ended_at     timestamptz not null,
-  distance_m   real not null,
-  gain_m       real not null,
-  loss_m       real not null,
-  point_count  integer not null,
-  synced_at    timestamptz not null default now(),
+create table if not exists activity (
+  user_id     text not null references "user" ("id") on delete cascade,
+  id          text not null,
+  data        jsonb not null,
+  started_at  timestamptz not null,
+  synced_at   timestamptz not null default now(),
   primary key (user_id, id)
 );
-
--- (user_id, activity_id, seq) torna o reenvio de lotes idempotente: insert ... on conflict do nothing.
-create table activity_point (
-  user_id      uuid not null,
+-- Pontos em blocos de até 1000: bem menor que uma linha por ponto, e reenviar um bloco não duplica nada.
+create table if not exists activity_chunk (
+  user_id      text not null,
   activity_id  text not null,
-  seq          integer not null,
-  lat          double precision not null,
-  lon          double precision not null,
-  accuracy     real not null,
-  altitude     real,
-  speed        real,
-  heading      real,
-  recorded_at  timestamptz not null,
-  gap          text check (gap in ('signal','paused')),
-  primary key (user_id, activity_id, seq),
-  foreign key (user_id, activity_id) references activity(user_id, id) on delete cascade
+  first_seq    integer not null,
+  points       jsonb not null,
+  primary key (user_id, activity_id, first_seq),
+  foreign key (user_id, activity_id) references activity (user_id, id) on delete cascade
+);
+create table if not exists user_marker (
+  user_id  text not null references "user" ("id") on delete cascade,
+  id       text not null,
+  data     jsonb not null,
+  primary key (user_id, id)
 );
 
-create table user_marker (
-  id           text not null,
-  user_id      uuid not null references app_user(id) on delete cascade,
-  activity_id  text,
-  kind         text not null check (kind in ('car','camp','water','danger','shelter','meeting','other')),
-  lat          double precision not null,
-  lon          double precision not null,
-  accuracy     real,
-  note         text not null default '',
-  created_at   timestamptz not null,
-  primary key (user_id, id)
+create table if not exists trail_report (
+  id          uuid primary key,
+  user_id     text not null references "user" ("id") on delete cascade,
+  trail_id    text not null,
+  kind        text not null,
+  note        text not null default '',
+  lat         double precision,
+  lon         double precision,
+  hidden      boolean not null default false,
+  created_at  timestamptz not null default now(),
+  expires_at  timestamptz not null
+);
+create index if not exists trail_report_trail_idx on trail_report (trail_id, expires_at);
+create index if not exists trail_report_user_idx on trail_report (user_id, created_at);
+create table if not exists report_photo (
+  id         uuid primary key,
+  report_id  uuid not null references trail_report (id) on delete cascade,
+  position   smallint not null,
+  jpeg       bytea not null
+);
+create index if not exists report_photo_report_idx on report_photo (report_id);
+-- Voto de cada pessoa: "ainda está assim" ou denúncia. Uma vez cada.
+create table if not exists report_vote (
+  report_id  uuid not null references trail_report (id) on delete cascade,
+  user_id    text not null references "user" ("id") on delete cascade,
+  vote       text not null check (vote in ('confirm', 'flag')),
+  created_at timestamptz not null default now(),
+  primary key (report_id, user_id, vote)
 );

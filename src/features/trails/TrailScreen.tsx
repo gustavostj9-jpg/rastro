@@ -7,6 +7,10 @@ import { fmtDateTime, fmtDistance, fmtDuration, fmtMeters, SHAPE_LABEL, TERRAIN_
 import { back, go } from '@/lib/router';
 import { useSession } from '@/lib/session/store';
 import { DownloadTrail } from '@/features/offline/DownloadTrail';
+import { WeatherCard, useTrailRisks } from '@/features/weather/WeatherCard';
+import { TipsCard } from '@/features/survival/TipsCard';
+import { ReportsCard } from '@/features/community/ReportsCard';
+import { useNow } from '@/hooks';
 import { useTrails } from './store';
 
 const SOURCE_KIND = { official: 'Fonte oficial', community: 'Fonte colaborativa, não oficial', demo: 'Dados inventados para teste' } as const;
@@ -15,6 +19,9 @@ export function TrailScreen({ trail: t, id }: { trail: Trail | null; id: string 
   const missing = useTrails((s) => s.missing === id);
   const active = useSession((s) => !!s.activity);
   const [open, setOpen] = useState(true);
+  const pace = useSession((s) => s.prefs.pace);
+  const now = useNow(60_000);
+  const { risks } = useTrailRisks(t, pace);
   return (
     <section className={`sheet mid ${open ? '' : 'low'}`} aria-label="Trilha">
       <div className="sheet-head">
@@ -30,9 +37,10 @@ export function TrailScreen({ trail: t, id }: { trail: Trail | null; id: string 
             {t.status === 'closed' && <Note tone="danger" title="Trilha fechada">Informado por {t.source.label}. Não entre.</Note>}
             <button className="btn big" onClick={() => go('expedicao', t.id)} disabled={active}>{active ? 'Já há uma atividade em andamento' : 'Preparar saída'}</button>
             <DownloadTrail trail={t} />
+            <WeatherCard trail={t} risks={risks} />
             <dl className="metrics">
               <Metric label="Distância">{fmtDistance(t.distanceM)}</Metric>
-              <Metric label="Duração estimada">{fmtDuration(t.durationMin)}</Metric>
+              <Metric label="Duração estimada">{fmtDuration(t.durationMin * pace)}</Metric>
               <Metric label="Subida">{fmtMeters(t.elevation.gainM)}</Metric>
               <Metric label="Descida">{fmtMeters(t.elevation.lossM)}</Metric>
             </dl>
@@ -40,9 +48,11 @@ export function TrailScreen({ trail: t, id }: { trail: Trail | null; id: string 
             <p className="tags"><StatusTag value={t.status} /><DifficultyTag value={t.difficulty} estimated={t.difficultyEstimated} /><span className="tag">{SHAPE_LABEL[t.shape]}</span><span className="tag">{TERRAIN_LABEL[t.terrain]}</span></p>
             {t.summary && <p>{t.summary}</p>}
             {t.elevation.profile.length > 2 && <Profile trail={t} />}
+            <TipsCard trail={t} risks={risks} now={now} />
             {t.warnings.map((w) => (
-              <Note key={w.id} tone={w.severity === 'danger' ? 'danger' : w.severity === 'info' ? 'plain' : 'warn'} title={w.title}>{w.detail} <span className="small">({w.source}{w.official ? '' : ', não oficial'})</span></Note>
+              <Note key={w.id} tone={w.severity === 'danger' ? 'danger' : w.severity === 'info' ? 'plain' : 'warn'} title={w.title}>{w.detail} {w.url && <a href={w.url} target="_blank" rel="noreferrer">Consultar</a>} <span className="small">({w.source}{w.official ? '' : ', não oficial'})</span></Note>
             ))}
+            <ReportsCard trail={t} />
             <p className="small muted">
               {t.unnamed && <>Sem nome na fonte ({t.sourceId}); o nome acima foi composto pelo app.<br /></>}
               {SOURCE_KIND[t.source.kind]}: {t.source.label}{t.source.licence && `, ${t.source.licence}`}.<br />

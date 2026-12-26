@@ -18,6 +18,7 @@ import { buildReturnPath } from '@/lib/navigation/backtrack';
 import { closeModal, mapCenter, openModal, toast, useUi } from './ui-store';
 import { Dialog, Note, Options } from './ui';
 import { turnOnGps } from './GpsPill';
+import { ReportDialog } from '@/features/community/ReportDialog';
 
 export const MARKER_LABEL: Record<MarkerKind, string> = {
   car: 'Carro', camp: 'Acampamento', water: 'Fonte de água', danger: 'Perigo', shelter: 'Abrigo', meeting: 'Ponto de encontro', other: 'Outro',
@@ -27,7 +28,12 @@ const MARKER_ICON: Record<MarkerKind, typeof Car> = { car: Car, camp: Tent, wate
 export function Modals() {
   const modal = useUi((s) => s.modal);
   if (!modal) return null;
-  if (typeof modal === 'object') return 'poi' in modal ? <PoiInfo id={modal.poi} /> : <MarkerInfo id={modal.marker} />;
+  if (typeof modal === 'object') {
+    if ('report' in modal) return <ReportDialog trailId={modal.report} name={modal.name} />;
+    // eslint-disable-next-line @next/next/no-img-element
+    if ('photo' in modal) return <Dialog title="Foto" onClose={closeModal}><img src={`/api/photos/${modal.photo}`} alt="Foto enviada por quem passou pela trilha" style={{ width: '100%', borderRadius: 10 }} /></Dialog>;
+    return 'poi' in modal ? <PoiInfo id={modal.poi} /> : <MarkerInfo id={modal.marker} />;
+  }
   switch (modal) {
     case 'emergency': return <Emergency />;
     case 'settings': return <Settings />;
@@ -89,7 +95,9 @@ function Settings() {
       <Options legend="Avisar quando eu me afastar da trilha" value={[prefs.tolerance]} options={[[25, '25 m'], [50, '50 m'], [100, '100 m']] as [Tolerance, string][]} onChange={(tolerance) => setPreferences({ tolerance })} />
       <p className="small muted">25 m dá mais alarmes falsos em cânion ou mata fechada.</p>
       <Options legend="Som do alerta" value={[prefs.soundAlerts ? 1 : 0]} options={[[1, 'Ligado'], [0, 'Desligado']]} onChange={(v) => setPreferences({ soundAlerts: v === 1 })} />
+      <Options legend="Avisar se o tempo mudar durante a trilha" value={[prefs.weatherAlerts ? 1 : 0]} options={[[1, 'Ligado'], [0, 'Desligado']]} onChange={(v) => setPreferences({ weatherAlerts: v === 1 })} />
       <Options legend="Aparência" value={[prefs.theme]} options={[['auto', 'Automática'], ['light', 'Clara'], ['dark', 'Escura']] as const} onChange={(theme) => setPreferences({ theme })} />
+      <button className="btn alt" onClick={() => { closeModal(); go('conta'); }}>Conta e preferências de trilha</button>
       <p className="small muted">{DISCLAIMER} {GNSS_CAVEAT}</p>
     </Dialog>
   );
@@ -104,6 +112,7 @@ function FiltersDialog() {
   );
   return (
     <Dialog title="Filtrar trilhas" onClose={closeModal}>
+      <Options legend="Fonte" value={[f.officialOnly ? 1 : 0]} options={[[0, 'Todas'], [1, 'Só oficiais']]} onChange={(v) => patch({ officialOnly: v === 1 })} />
       {limit('maxDistanceKm', 'Distância', [[5, 'até 5 km'], [10, 'até 10 km'], [20, 'até 20 km']])}
       <Options legend="Dificuldade" value={f.difficulty} options={(['easy', 'moderate', 'hard', 'expert'] as const).map((d) => [d, DIFFICULTY_LABEL[d]])} onChange={(d) => patch({ difficulty: toggle(f.difficulty, d) })} />
       {limit('maxDurationH', 'Duração', [[2, 'até 2 h'], [4, 'até 4 h'], [7, 'até 7 h']])}
@@ -220,7 +229,7 @@ function FinishDialog() {
   return (
     <Dialog title="Finalizar a atividade?" onClose={closeModal}>
       <p>O registro para e o alerta de rota é desligado. O trajeto de {fmtDistance(a.distanceM)} fica salvo no aparelho.</p>
-      <button className="btn stop" onClick={() => void finish().then(() => { closeModal(); toast('Atividade salva no aparelho'); })}>Finalizar</button>
+      <button className="btn stop" onClick={() => void finish().then((r) => { closeModal(); if (r?.earned.length) { go('conquistas'); toast(r.earned.length === 1 ? `Conquista: ${r.earned[0]!.title}` : `${r.earned.length} novas conquistas`); } else toast('Atividade salva no aparelho'); })}>Finalizar</button>
       <button className="btn alt" onClick={closeModal}>Continuar gravando</button>
     </Dialog>
   );

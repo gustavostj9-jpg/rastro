@@ -1,11 +1,12 @@
 import type { GpsFix, OfflineRegion, Trail } from '@/types';
 import { inBBox, toLatLon } from '@/lib/geo';
 import { fmtAge, fmtBytes } from '@/lib/geo/format';
+import { STALE_FORECAST_MS, type WeatherRisk } from '@/lib/weather/assess';
 import { gpsQuality, POOR_ACCURACY_M } from '@/lib/gps/quality';
 
 export type CheckStatus = 'ok' | 'warn' | 'fail' | 'pending';
 export interface CheckItem {
-  id: 'app' | 'gps' | 'accuracy' | 'map' | 'route' | 'guide' | 'battery' | 'data' | 'storage';
+  id: 'app' | 'gps' | 'accuracy' | 'map' | 'route' | 'guide' | 'battery' | 'data' | 'storage' | 'weather';
   label: string;
   status: CheckStatus;
   detail: string;
@@ -24,6 +25,8 @@ export interface ChecklistFacts {
   battery: number | undefined;
   charging: boolean;
   freeBytes: number | null;
+  /** null = nenhuma previsão salva. */
+  weather: { risks: WeatherRisk[]; fetchedAt: number } | null;
 }
 export interface ChecklistResult { items: CheckItem[]; ready: boolean; pending: boolean; demo: boolean }
 
@@ -80,6 +83,12 @@ export function evaluateChecklist(f: ChecklistFacts): ChecklistResult {
       : f.trail.status === 'unknown' ? '. A fonte não confirma se está aberta' : '';
     add('data', `Dados conferidos ${fmtAge(checked, f.now)}`, false, status, old ? `Podem estar desatualizados${extra}` : `Fonte: ${f.trail.source.label}${extra}`);
   }
+
+  const worst = f.weather?.risks[0];
+  const staleWeather = f.weather && f.now - f.weather.fetchedAt > STALE_FORECAST_MS;
+  // Aviso, não bloqueio: a decisão é da pessoa. Mas nunca aparece como “certo” sem previsão recente.
+  add('weather', worst ? worst.title : 'Tempo', false, !f.weather || worst || staleWeather ? 'warn' : 'ok',
+    worst ? worst.detail : !f.weather ? 'Sem previsão. Consulte a Météo-France antes de sair' : staleWeather ? 'Previsão antiga. Atualize com internet' : 'Nada preocupante na previsão até o fim da trilha');
 
   add('storage', 'Espaço livre', true, f.freeBytes == null ? 'warn' : f.freeBytes < MIN_FREE ? 'fail' : 'ok',
     f.freeBytes == null ? 'Este navegador não informa' : f.freeBytes < MIN_FREE ? 'Pouco espaço para gravar o trajeto' : `${fmtBytes(f.freeBytes)} para o app`);

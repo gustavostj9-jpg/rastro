@@ -8,7 +8,8 @@ import { armAlerts, raiseAlert } from '@/lib/navigation/alerts';
 import { buildReturnPath, guideReturn } from '@/lib/navigation/backtrack';
 import { checkRoute, initialOffRoute } from '@/lib/navigation/offRoute';
 import { trailProgress } from '@/lib/navigation/progress';
-import { deleteMarker, findUnfinished, listMarkers, saveMarker, saveProgress } from '@/lib/offline/activityStore';
+import { justEarned, trailCompleted, type Achievement } from '@/lib/achievements';
+import { deleteMarker, findUnfinished, listActivities, listMarkers, saveMarker, saveProgress } from '@/lib/offline/activityStore';
 import { db, requestPersistence } from '@/lib/offline/db';
 import { loadPreferences, persistPreferences } from '@/lib/offline/preferences';
 import { listRegions, savedTrail } from '@/lib/offline/regions';
@@ -127,17 +128,17 @@ function acquire(): Promise<boolean> {
 
 // ---------- Atividade ----------
 
-export async function startActivity(trail: Trail | null, regionIds: string[]): Promise<boolean> {
+export async function startActivity(trail: Trail | null, regionIds: string[], checklistReady = false): Promise<boolean> {
   const current = get().activity;
   if (current && current.status !== 'finished') return false;
   armAlerts(get().prefs.soundAlerts);
   if (!(await acquire())) { set({ lockedByOtherTab: true }); return false; }
 
   const now = Date.now();
-  const activity = createActivity({
+  const activity: Activity = { ...createActivity({
     id: uid(), now, trailId: trail?.id ?? null, regionIds,
     name: trail?.name ?? 'Caminhada livre',
-  });
+  }), ...(checklistReady ? { checklistReady } : {}), ...(trail ? { trailMeta: { sourceKind: trail.source.kind, difficulty: trail.difficulty, distanceM: trail.distanceM } } : {}) };
   // Guarda a rota junto: retomar a atividade não pode depender da rede.
   if (trail) await (await db()).put('trails', { id: trail.id, trail, savedAt: now }).catch(() => undefined);
   jumps = 0; afterPause = false;
@@ -170,14 +171,18 @@ export function resume() {
   enableGps();
   void keepAwake();
 }
-export async function finish(): Promise<string | null> {
-  const a = change((x) => finishActivity(x, Date.now()));
+export async function finish(): Promise<{ id: string; earned: Achievement[] } | null> {
+  const { trail, points } = get();
+  const before = await listActivities().catch(() => []);
+  const a = change((x) => ({ ...finishActivity(x, Date.now()), ...(trail && trailCompleted(trail, points) ? { trailCompleted: true } : {}) }));
   await writes;
   allowSleep();
   releaseLock?.();
   set({ activity: null, points: [], trail: null, returnPath: null, guidance: null, route: null, routeMemory: initialOffRoute, trailProgressM: 0, recovered: false });
-  if (a) await enqueue('activity', a.id).catch(() => undefined);
-  return a?.id ?? null;
+  if (!a) return null;
+  if (get().prefs.cloudBackup) await enqueue('activity', a.id).catch(() => undefined);
+  const past = before.filter((x) => x.id !== a.id);
+  return { id: a.id, earned: justEarned(past, [...past, a]) };
 }
 
 // ---------- Voltar ao início ----------
@@ -188,7 +193,7 @@ export function startReturn(): boolean {
   if (points.length < 2) return false;
   const path = buildReturnPath(points);
   set({ returnPath: path, routeMemory: { ...initialOffRoute }, route: null, guidance: fix ? guideReturn(path, fix, 0) : null });
-  change((a) => ({ ...a, returnFromSeq: points[points.length - 1]!.seq }));
+  change((a) => ({ ...a, usedReturn: true, returnFromSeq: points[points.length - 1]!.seq }));
   if (get().activity?.status === 'paused') resume();
   armAlerts(get().prefs.soundAlerts);
   return true;
@@ -204,14 +209,14 @@ export async function addMarker(kind: MarkerKind, note: string, at: { lat: numbe
   const m: UserMarker = { id: uid(), kind, note: note.trim().slice(0, 500), ...at, createdAt: Date.now(), activityId: get().activity?.id ?? null };
   await saveMarker(m);
   set({ markers: [...get().markers, m] });
-  await enqueue('marker', m.id).catch(() => undefined);
+  if (get().prefs.cloudBackup) await enqueue('marker', m.id).catch(() => undefined);
 }
 export async function removeMarker(id: string) {
   await deleteMarker(id);
   set({ markers: get().markers.filter((m) => m.id !== id) });
 }
 export function setPreferences(patch: Partial<Preferences>) {
-  const prefs = { ...get().prefs, ...patch };
+  const prefs = { ...get().prefs, ...patch, changedAt: Date.now() };
   set({ prefs });
   void persistPreferences(prefs).catch(() => undefined);
 }

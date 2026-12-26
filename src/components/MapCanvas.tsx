@@ -1,7 +1,9 @@
 'use client';
 import { useEffect, useMemo, useRef } from 'react';
 import type { Screen } from '@/lib/screens';
-import type { Trail } from '@/types';
+import type { PointOfInterest, Trail } from '@/types';
+import { useCommunity } from '@/lib/community/service';
+import { REPORT_LABEL } from '@/lib/community/types';
 import { MapController } from '@/lib/maps/controller';
 import { STALE_FIX_MS } from '@/lib/gps/quality';
 import { useSession } from '@/lib/session/store';
@@ -21,6 +23,20 @@ export function MapCanvas({ screen, trail }: { screen: Screen; trail: Trail | nu
 
   const { trails, filters, pois } = useTrails();
   const { fix, points, markers, returnPath } = useSession();
+  const reports = useCommunity((s) => (trail ? s.byTrail[trail.id]?.reports : undefined));
+  // Aviso de perigo com posição aparece no mapa como qualquer outro perigo, com a origem no detalhe.
+  useEffect(() => {
+    const at = (reports ?? []).filter((r) => r.lat != null && r.lon != null && r.kind !== 'info');
+    if (!at.length) return;
+    useTrails.setState((s) => {
+      const known = new Set(s.pois.map((p) => p.id));
+      const add: PointOfInterest[] = at.filter((r) => !known.has(`report:${r.id}`)).map((r) => ({
+        id: `report:${r.id}`, kind: r.kind === 'water_dry' ? 'water' : 'danger', name: `Aviso: ${REPORT_LABEL[r.kind]}`, ...(r.note ? { note: r.note } : {}),
+        position: [r.lon!, r.lat!], source: { id: 'community', label: `${r.author}, usuário do app`, kind: 'community' }, lastChecked: r.createdAt,
+      }));
+      return add.length ? { pois: [...s.pois, ...add] } : {};
+    });
+  }, [reports]);
 
   useEffect(() => {
     let c: MapController;

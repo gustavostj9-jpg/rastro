@@ -1,9 +1,10 @@
 /** Guia embutido no app: abre sem rede. Ao mudar qualquer texto, mude também GUIDE_VERSION. */
-export const GUIDE_VERSION = '2026.12.1';
+export const GUIDE_VERSION = '2026.12.2';
 
 export type GuideCategory =
   | 'lost' | 'orientation' | 'water' | 'hypothermia' | 'heat' | 'heatstroke' | 'storm' | 'shelter'
-  | 'wounds' | 'fractures' | 'bleeding' | 'animals' | 'signals' | 'preparation';
+  | 'wounds' | 'fractures' | 'bleeding' | 'animals' | 'signals' | 'preparation'
+  | 'cpr' | 'fire' | 'river' | 'snow' | 'night';
 
 export interface GuideArticle {
   id: GuideCategory;
@@ -22,6 +23,22 @@ export const GUIDE_NOTE =
   'Orientação geral de segurança. Não substitui profissionais, serviços de emergência ou um curso de primeiros socorros.';
 
 export const GUIDE: GuideArticle[] = [
+  {
+    id: 'cpr', title: 'Não respira', urgent: true,
+    lead: 'Pessoa caída que não responde e não respira normalmente: comece a massagem já.',
+    steps: [
+      'Sacuda os ombros e chame. Sem resposta, incline a cabeça para trás e observe o peito por 10 segundos.',
+      'Respiração ausente ou só suspiros espaçados conta como não respirar.',
+      'Ligue 112 ou 15 no viva-voz. Mande alguém buscar um desfibrilador, se houver perto.',
+      'Deite a pessoa em chão firme. Ponha o calcanhar da mão no centro do peito, a outra por cima, braços esticados.',
+      'Comprima forte, 5 a 6 cm, de 100 a 120 vezes por minuto. Deixe o peito voltar todo a cada vez.',
+      'Se souber, faça 2 ventilações a cada 30 compressões. Se não souber, só comprima, sem parar.',
+      'Reveze a cada 2 minutos. Continue até a pessoa voltar a respirar ou o socorro assumir.',
+      'Atingido por raio, afogado ou criança: as ventilações fazem mais diferença. Faça se souber.',
+    ],
+    avoid: ['Não tenha medo de quebrar costela: parar é pior.', 'Se respira normalmente mas não acorda, não comprima: deite de lado e vigie.'],
+    callWhen: 'Sempre, antes ou durante a primeira compressão.',
+  },
   {
     id: 'bleeding', title: 'Hemorragias', urgent: true,
     lead: 'Sangue que jorra ou encharca um pano em segundos mata em minutos. Aperte agora.',
@@ -225,5 +242,63 @@ export const GUIDE: GuideArticle[] = [
       'Defina uma hora de meia-volta. Chegou a hora, volte, mesmo sem ter chegado ao destino.',
       'Com neve ou inverno na montanha, consulte o boletim de avalanche. Este app não avalia esse risco.',
     ],
+  },
+  {
+    id: 'fire', title: 'Incêndio na mata', urgent: true,
+    lead: 'O fogo sobe encosta mais rápido do que você corre. Saia para o lado e para baixo.',
+    steps: [
+      'Viu fumaça ou fogo: ligue 18 ou 112 com sua posição e o rumo da fumaça.',
+      'Afaste-se de lado em relação ao vento, nunca à frente do fogo.',
+      'Desça se for seguro. Evite subir, cristas e vales estreitos, que puxam o fogo.',
+      'Procure área sem vegetação: estrada, pedreira, campo lavrado, água ou terreno já queimado.',
+      'Cubra pele e cabelo com algodão ou lã e respire junto ao chão por um pano.',
+      'Cercado: deite num ponto sem vegetação, rosto no chão, pés voltados para o fogo.',
+      'Perto de casa ou carro fora da mata, entre e feche tudo: protege mais que correr.',
+    ],
+    avoid: ['Roupa sintética derrete na pele.', 'Não volte para buscar mochila ou carro.', 'Nunca acenda fogo nem fume na mata no sul da França.'],
+    callWhen: 'Ao primeiro sinal de fumaça, mesmo que pareça pequena.',
+  },
+  {
+    id: 'night', title: 'Anoiteceu na trilha', urgent: true,
+    lead: 'Decida enquanto ainda enxerga: seguir devagar por caminho conhecido ou parar.',
+    steps: [
+      'Pare, vista o agasalho e pegue a lanterna antes de escurecer de vez.',
+      'Avise quem espera por você. Se não houver sinal, tente SMS.',
+      'Só siga se a trilha for larga, conhecida e sem precipício. Use “Voltar ao início”.',
+      'Ande devagar, juntos, com a luz no chão alguns passos à frente.',
+      'Terreno exposto, dúvida no caminho ou sem lanterna: pare num lugar abrigado e espere o dia.',
+      'Baixe o brilho da tela e feche outros apps: a bateria agora é do GPS e da ligação.',
+    ],
+    avoid: ['Não corte caminho no escuro.', 'Não use a lanterna do telefone se for a única bateria que resta.'],
+    callWhen: 'Se não consegue avançar nem passar a noite com segurança.',
+  },
+  {
+    id: 'river', title: 'Riachos e cheias',
+    lead: 'Água na altura do joelho e rápida já derruba um adulto.',
+    steps: [
+      'Procure ponte ou trecho largo e raso, sem quedas nem galhos logo abaixo.',
+      'Jogue um galho: se passa mais rápido do que você anda, não entre.',
+      'Solte a fivela da barriga e do peito da mochila, para poder largá-la.',
+      'Atravesse calçado, de frente para a corrente, com bastão como terceiro apoio.',
+      'Em cânion, observe: água turva, barulho crescente ou galhos descendo indicam cheia. Suba já.',
+      'Caiu: solte a mochila, pés para frente e na superfície, e nade de costas em diagonal até a margem.',
+    ],
+    avoid: ['Não atravesse água turva ou acima do joelho.', 'Não acampe nem descanse em leito seco.', 'Não se amarre a uma corda para atravessar.'],
+    callWhen: 'Alguém foi levado ou ficou ilhado.',
+  },
+  {
+    id: 'snow', title: 'Neve e gelo',
+    lead: 'De novembro a maio pode haver neve dura acima de 1500 m, mesmo com sol na vila.',
+    steps: [
+      'Leia o boletim de avalanche da Météo-France do maciço no dia.',
+      'Neve dura em encosta inclinada exige crampons e piolet, e saber usar. Sem eles, volte.',
+      'Saia cedo: com o sol, a neve amolece e desliza.',
+      'Evite encostas entre 30 e 45 graus carregadas de neve e o que está embaixo delas.',
+      'Cristas podem ter cornijas: mantenha distância da borda.',
+      'Pele branca, fria e sem sensibilidade é congelamento: abrigue, aqueça no corpo e procure atendimento.',
+      'Óculos escuros e protetor: a neve reflete quase todo o sol.',
+    ],
+    avoid: ['Não siga pegadas achando que são o caminho.', 'Não esfregue pele congelada nem use calor direto.'],
+    callWhen: 'Avalanche com pessoa soterrada: ligue 112 e comece a buscar na hora. Os primeiros 15 minutos decidem.',
   },
 ];

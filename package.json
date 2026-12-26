@@ -7,23 +7,26 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node scripts/build-sw.mjs",
+    "build": "node scripts/migrate.mjs && next build && node scripts/build-sw.mjs",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "node e2e/run.mjs",
+    "test:e2e": "node e2e/api.mjs && node e2e/run.mjs",
     "icons": "node scripts/make-icons.mjs",
     "predev": "node scripts/prepare-assets.mjs",
-    "prebuild": "node scripts/prepare-assets.mjs"
+    "prebuild": "node scripts/prepare-assets.mjs",
+    "migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
     "@fontsource/barlow-condensed": "^6.0.0",
+    "better-auth": "^1.7.32",
     "idb": "^8.0.4",
     "lucide-react": "^1.96.0",
     "maplibre-gl": "^6.23.1",
     "next": "^16.5.3",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
@@ -33,6 +36,7 @@
   "devDependencies": {
     "@types/geojson": "^7946.0.16",
     "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",

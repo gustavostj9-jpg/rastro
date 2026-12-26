@@ -1,38 +1,31 @@
 import 'server-only';
+import { currentUser } from '@/lib/server/auth';
+import { hasDatabase, query } from '@/lib/server/db';
 import type { ActivityUpload, SyncPayload } from './schema';
 
-/**
- * Onde as atividades sincronizadas ficam. Para produção: implemente com seu banco (modelo em db/schema.sql)
- * e ligue uma autenticação em `currentUserId`. Trajetos de GPS revelam onde a pessoa mora e anda;
- * por isso o servidor recusa guardar qualquer coisa enquanto isso não existir.
- */
 export interface SyncRepository {
   /** Precisa ser idempotente: o aparelho reenvia lotes depois de falha de rede. */
   saveActivity(userId: string, upload: ActivityUpload): Promise<void>;
   saveMarkers(userId: string, markers: SyncPayload['markers']): Promise<void>;
 }
 
-class MemoryRepository implements SyncRepository {
-  private readonly activities = new Map<string, ActivityUpload['activity']>();
-  private readonly points = new Map<string, ActivityUpload['points'][number]>();
-  private readonly markers = new Map<string, SyncPayload['markers'][number]>();
+class PostgresRepository implements SyncRepository {
   async saveActivity(userId: string, { activity, points }: ActivityUpload) {
-    this.activities.set(`${userId}/${activity.id}`, activity);
-    for (const p of points) this.points.set(`${userId}/${p.activityId}/${p.seq}`, p);
+    await query(
+      `insert into activity (user_id, id, data, started_at) values ($1, $2, $3, to_timestamp($4 / 1000.0))
+       on conflict (user_id, id) do update set data = excluded.data, synced_at = now()`,
+      [userId, activity.id, JSON.stringify(activity), activity.startedAt]);
+    if (!points.length) return;
+    await query(
+      `insert into activity_chunk (user_id, activity_id, first_seq, points) values ($1, $2, $3, $4)
+       on conflict (user_id, activity_id, first_seq) do update set points = excluded.points`,
+      [userId, activity.id, points[0]!.seq, JSON.stringify(points)]);
   }
   async saveMarkers(userId: string, markers: SyncPayload['markers']) {
-    for (const m of markers) this.markers.set(`${userId}/${m.id}`, m);
+    for (const m of markers) {
+      await query('insert into user_marker (user_id, id, data) values ($1, $2, $3) on conflict (user_id, id) do update set data = excluded.data', [userId, m.id, JSON.stringify(m)]);
+    }
   }
 }
-
-let memory: MemoryRepository | null = null;
-
-export function repository(): SyncRepository | null {
-  if (process.env.SYNC_STORAGE === 'memory') return (memory ??= new MemoryRepository());
-  return null;
-}
-
-export async function currentUserId(_req: Request): Promise<string | null> {
-  void _req;
-  return process.env.SYNC_STORAGE === 'memory' ? 'dev-user' : null;
-}
+export const repository = (): SyncRepository | null => (hasDatabase() ? new PostgresRepository() : null);
+export const currentUserId = async (req: Request) => (await currentUser(req))?.id ?? null;

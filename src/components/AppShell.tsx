@@ -19,6 +19,10 @@ import { MyTrailScreen } from '@/features/activities/MyTrailScreen';
 import { OfflineScreen } from '@/features/offline/OfflineScreen';
 import { SurvivalScreen } from '@/features/survival/SurvivalScreen';
 import { ExpeditionScreen } from '@/features/expedition/ExpeditionScreen';
+import { AchievementsScreen } from '@/features/achievements/AchievementsScreen';
+import { AccountScreen } from '@/features/account/AccountScreen';
+import { loadAccount } from '@/lib/account/store';
+import { startWeatherWatch } from '@/lib/weather/store';
 import { DISCLAIMER, GUIDE, GUIDE_VERSION } from '@/features/survival/content';
 import { GNSS_CAVEAT } from '@/lib/gps/quality';
 import { Modals } from './Modals';
@@ -50,6 +54,8 @@ function App({ screen, id }: { screen: Screen; id: string | null }) {
     startPwa();
     void boot().then(() => {
       startSync();
+      startWeatherWatch();
+      void loadAccount();
       void db().then((d) => d.put('emergency', { id: 'guide', version: GUIDE_VERSION, savedAt: Date.now(), articles: GUIDE })).catch(() => undefined);
     });
   }, []);
@@ -64,7 +70,7 @@ function App({ screen, id }: { screen: Screen; id: string | null }) {
 
   const live = !!activity;
   const onMap: Trail | null = screen === 'minha-trilha' || (screen === 'mapa' && live) ? activeTrail : detail;
-  const tab: Screen = screen === 'trilha' || screen === 'expedicao' ? '' : screen;
+  const tab: Screen = screen === 'trilha' || screen === 'expedicao' ? '' : screen === 'conquistas' || screen === 'conta' ? 'minha-trilha' : screen;
 
   return (
     <div className="app">
@@ -73,6 +79,8 @@ function App({ screen, id }: { screen: Screen; id: string | null }) {
       {screen === 'trilha' && <TrailScreen trail={detail} id={id} />}
       {screen === 'mapa' && <MapScreen />}
       {screen === 'minha-trilha' && <MyTrailScreen />}
+      {screen === 'conquistas' && <AchievementsScreen />}
+      {screen === 'conta' && <AccountScreen />}
       {screen === 'offline' && <OfflineScreen />}
       {screen === 'sobrevivencia' && <SurvivalScreen article={id} />}
       {screen === 'expedicao' && <ExpeditionScreen trail={detail} id={id} />}

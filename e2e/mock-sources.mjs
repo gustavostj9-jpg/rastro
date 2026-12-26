@@ -30,6 +30,12 @@ export function startMocks(port = 4010) {
       res.setHeader('Content-Type', 'application/json');
       return res.end(JSON.stringify({ elements: q.includes('relation') ? [relation] : [{ type: 'node', id: 7, lat: 42.52, lon: 2.5, tags: { natural: 'spring', name: 'Font de test' } }] }));
     }
+    if (req.url.startsWith('/geotrek/trek/')) {
+      const trek = { id: 306056, name: 'Au fil du chemin rural', difficulty: 2, duration: 4.25, length_2d: 10101.6, ascent: 606, descent: -606, min_elevation: 605, max_elevation: 856, route: 2, departure: 'La Bastide', labels: [2], update_datetime: '2026-06-29T14:25:58+02:00', published: true,
+        geometry: { type: 'LineString', coordinates: [[2.4475, 42.6067, 605], [2.45, 42.61, 700], [2.46, 42.62, 856], [2.4475, 42.6067, 605]] } };
+      res.setHeader('Content-Type', 'application/json');
+      return res.end(JSON.stringify(/trek\/\d+/.test(req.url) ? trek : { results: [trek] }));
+    }
     res.statusCode = 404; res.end();
   });
   return new Promise((r) => server.listen(port, () => r(server)));

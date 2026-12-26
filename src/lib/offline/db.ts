@@ -2,6 +2,8 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type {
   Activity, ActivityPoint, OfflineRegion, PointOfInterest, Preferences, SyncJob, Trail, UserMarker,
 } from '@/types';
+import type { DraftReport, TrailReport } from '@/lib/community/types';
+import type { TrailWeather } from '@/lib/weather/service';
 
 export interface StoredTile {
   /** `${tileSourceId}/${z}/${x}/${y}` */
@@ -31,6 +33,11 @@ export interface RastroDB extends DBSchema {
   preferences: { key: string; value: Preferences };
   emergency: { key: string; value: { id: string; version: string; savedAt: number; articles: unknown } };
   syncQueue: { key: string; value: SyncJob };
+  weather: { key: string; value: TrailWeather };
+  /** Avisos e fotos de cada trilha, como vistos da última vez com rede. */
+  community: { key: string; value: { trailId: string; reports: TrailReport[]; savedAt: number } };
+  /** Avisos escritos sem rede, esperando envio. */
+  outbox: { key: string; value: DraftReport };
   meta: { key: string; value: { key: string; value: string | number } };
 }
 
@@ -39,7 +46,7 @@ export const DB_NAME = 'rastro';
  * Versão do esquema local. Para mudar: some 1 e acrescente um bloco `if (from < N)`.
  * Nunca edite blocos já publicados e nunca apague dados de atividade numa migração.
  */
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 let connection: Promise<IDBPDatabase<RastroDB>> | null = null;
 
@@ -59,6 +66,11 @@ export function db(): Promise<IDBPDatabase<RastroDB>> {
         d.createObjectStore('emergency', { keyPath: 'id' });
         d.createObjectStore('syncQueue', { keyPath: 'id' });
         d.createObjectStore('meta', { keyPath: 'key' });
+      }
+      if (from < 2) {
+        d.createObjectStore('weather', { keyPath: 'id' });
+        d.createObjectStore('community', { keyPath: 'trailId' });
+        d.createObjectStore('outbox', { keyPath: 'id' });
       }
     },
     blocking(_cur, _next, event) {

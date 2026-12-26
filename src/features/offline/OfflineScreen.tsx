@@ -106,7 +106,7 @@ function SyncBlock({ online }: { online: boolean }) {
       <h2>Sincronização</h2>
       <p role="status">{s.running ? 'Verificando atualizações' : s.lastSuccessAt ? `Dados atualizados em ${fmtDateTime(s.lastSuccessAt)}` : 'Dados ainda não verificados'}</p>
       {s.error && <Note>{s.error}</Note>}
-      {s.pending > 0 && <p className="small muted">{s.pending} {s.pending === 1 ? 'item aguarda' : 'itens aguardam'} envio. {s.uploadsUnavailable ? 'O servidor ainda não guarda atividades; elas ficam só neste aparelho.' : ''}</p>}
+      {s.pending > 0 && <p className="small muted">{s.pending} {s.pending === 1 ? 'item aguarda' : 'itens aguardam'} envio. {s.uploadsUnavailable ? 'Entre na conta para enviar.' : ''}</p>}
       <button className="btn alt" disabled={!online || s.running} onClick={() => void syncNow(true)}><RefreshCw size={20} aria-hidden className={s.running ? 'spin' : ''} />Verificar agora</button>
       <p className="small muted">Guia de emergência versão {GUIDE_VERSION}, salvo com o app.</p>
     </div>

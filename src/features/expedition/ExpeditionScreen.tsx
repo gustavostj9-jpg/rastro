@@ -8,6 +8,7 @@ import { GPS_ERROR_TEXT, turnOnGps } from '@/components/GpsPill';
 import { DownloadTrail } from '@/features/offline/DownloadTrail';
 import { useDownloads } from '@/features/offline/downloads';
 import { DISCLAIMER, GUIDE_VERSION } from '@/features/survival/content';
+import { RiskNotes, useTrailRisks } from '@/features/weather/WeatherCard';
 import { useBattery, useNow } from '@/hooks';
 import { evaluateChecklist, regionCovers } from '@/lib/expedition/checklist';
 import { db, storageInfo } from '@/lib/offline/db';
@@ -45,7 +46,10 @@ export function ExpeditionScreen({ trail, id }: { trail: Trail | null; id: strin
     return () => clearTimeout(t);
   }, [inspect, job]);
 
+  const pace = useSession((s) => s.prefs.pace);
+  const { risks, fetchedAt } = useTrailRisks(trail, pace);
   const result = evaluateChecklist({
+    weather: fetchedAt ? { risks, fetchedAt } : null,
     now, trail, appCached: offlineReady, fix, gpsError: gpsError ? GPS_ERROR_TEXT[gpsError] : gpsOn ? null : 'Desligado',
     region: local?.region ?? null, trailSaved: local?.saved ?? false, guideSaved: local?.guide ?? false,
     battery: battery.level, charging: battery.charging, freeBytes: local?.free ?? null,
@@ -56,7 +60,7 @@ export function ExpeditionScreen({ trail, id }: { trail: Trail | null; id: strin
   const begin = async () => {
     if (!trail) return;
     const all = (await listRegions().catch(() => [])).filter((r) => regionCovers(r, trail)).map((r) => r.id);
-    if (await startActivity(trail, all)) { useUi.setState({ follow: true }); go('minha-trilha', undefined, true); }
+    if (await startActivity(trail, all, ready)) { useUi.setState({ follow: true }); go('minha-trilha', undefined, true); }
     else toast('Já existe uma atividade em andamento.');
   };
 
@@ -73,6 +77,7 @@ export function ExpeditionScreen({ trail, id }: { trail: Trail | null; id: strin
           <div className="block">
             <ul>{items.map((i) => <li key={i.id} className="check"><CheckIcon status={i.status} /><div><b>{i.label}</b><span className="muted">{i.detail}</span></div></li>)}</ul>
           </div>
+          <RiskNotes risks={risks.filter((r) => r.level === 'danger')} />
           {!gpsOn && <button className="btn alt" onClick={turnOnGps}>Ativar GPS</button>}
           {trail && <div className="block"><DownloadTrail trail={trail} /></div>}
           {ready

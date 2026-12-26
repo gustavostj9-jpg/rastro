@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const SCREENS = ['/', '/mapa', '/minha-trilha', '/offline', '/sobrevivencia', '/expedicao', '/trilha'];
+// Lê a mesma lista que o app usa: tela nova já entra no modo offline.
+const screens = /SCREENS = \[(.*?)\]/s.exec(await readFile(path.join(root, 'src/lib/screens.ts'), 'utf8'))[1];
+const SCREENS = [...screens.matchAll(/'([^']*)'/g)].map((m) => `/${m[1]}`);
 
 async function walk(dir) {
   const out = [];

@@ -29,6 +29,8 @@ export interface TrailWarning {
   detail?: string;
   source: string;
   official: boolean;
+  /** Página para conferir ou saber mais. */
+  url?: string;
   /** Se presente, desenhado no mapa em vermelho. */
   location?: Position;
   updatedAt: string;
@@ -151,6 +153,14 @@ export interface Activity {
   gainM: number;
   lossM: number;
   pointCount: number;
+  maxAltitudeM?: number | null;
+  /** Percorreu ao menos 80% da trilha escolhida. Definido ao finalizar. */
+  trailCompleted?: boolean;
+  /** Usou “Voltar ao início”. */
+  usedReturn?: boolean;
+  /** Saiu com a checagem do Modo Expedição completa. */
+  checklistReady?: boolean;
+  trailMeta?: { sourceKind: SourceKind; difficulty: Difficulty; distanceM: number };
   /** Estado do filtro de altitude, para retomar após fechar o app. */
   altitudeRef: number | null;
   altitudeSmooth: number | null;
@@ -230,7 +240,23 @@ export interface TrailSearchResult {
 export type ThemeMode = 'auto' | 'light' | 'dark';
 export type Tolerance = 25 | 50 | 100;
 
+/** O que a pessoa gosta. Ordena a lista; nunca esconde trilha. */
+export interface TrailTaste {
+  difficulty: Difficulty[];
+  shape: RouteShape[];
+  maxDistanceKm: number | null;
+  maxGainM: number | null;
+}
+
 export interface Preferences {
+  taste: TrailTaste;
+  /** Ritmo em relação à estimativa da fonte: 0,8 = mais rápido; 1,3 = mais devagar. */
+  pace: number;
+  /** Copiar caminhadas e pontos para a conta. Só com a pessoa ligando. */
+  cloudBackup: boolean;
+  weatherAlerts: boolean;
+  /** Última mudança, para decidir qual aparelho vale. */
+  changedAt: number;
   theme: ThemeMode;
   tolerance: Tolerance;
   soundAlerts: boolean;
@@ -239,7 +265,7 @@ export interface Preferences {
 
 export interface SyncJob {
   id: string;
-  kind: 'activity' | 'marker';
+  kind: 'activity' | 'marker' | 'report';
   refId: string;
   attempts: number;
   nextAttemptAt: number;
