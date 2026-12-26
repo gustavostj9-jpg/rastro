@@ -56,6 +56,8 @@ export interface Trail {
   sourceId: string;
   officialSourceUrl: string | null;
   name: string;
+  /** A fonte não dá nome; o que aparece foi composto pelo app. */
+  unnamed?: boolean;
   summary: string;
   region: string;
   countryCode: string;

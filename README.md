@@ -8,7 +8,7 @@ App de trilhas instalável no celular: mapa offline, GPS, registro do trajeto, v
 
 - **O GPS para quando a tela apaga ou o app sai da frente.** É um limite de todo app web, no iPhone e no Android. O app mantém a tela acesa durante a atividade, marca as falhas em tracejado vermelho e retoma a gravação, mas não grava com o telefone bloqueado. Para isso é preciso GPS nativo: veja "Próximos passos".
 - **Nunca foi testado em trilha real.** Os testes usam posição simulada em Chromium. Teste primeiro num lugar que você conhece, em modo avião e com mapa em papel.
-- **As trilhas de demonstração são inventadas.** Aparecem como "Trilha fictícia" e o Modo Expedição só diz "Pronto para teste". Em produção use `ENABLE_DEMO_TRAILS=false`.
+- **As trilhas de demonstração são inventadas.** Aparecem como "Trilha fictícia" e o Modo Expedição só diz "Pronto para teste". No app publicado vêm desligadas.
 - **O guia precisa de revisão** de um profissional de primeiros socorros antes de ir a público.
 
 ## Instalação
@@ -49,7 +49,7 @@ Todas opcionais. Nenhuma fonte atual exige chave de API.
 
 | Variável | Padrão | Uso |
 | --- | --- | --- |
-| `ENABLE_DEMO_TRAILS` | `true` | Trilhas fictícias |
+| `ENABLE_DEMO_TRAILS` | ligado só em desenvolvimento | Trilhas fictícias |
 | `ENABLE_OSM` | `true` | Busca no OpenStreetMap |
 | `OVERPASS_URLS` | dois servidores públicos | Servidores Overpass, em ordem de tentativa |
 | `APP_USER_AGENT` | `Rastro/0.1` | Coloque seu contato: as fontes públicas pedem identificação |
@@ -106,6 +106,7 @@ Decisões que valem saber:
 | --- | --- | --- |
 | Mapa base | [Plan IGN v2, Géoplateforme](https://cartes.gouv.fr) | Licence Ouverte 2.0 |
 | Trilhas e pontos | OpenStreetMap, via Overpass | ODbL 1.0: mantenha a atribuição |
+| Nome de trilhas sem nome | [geo.api.gouv.fr](https://geo.api.gouv.fr), municípios | Licence Ouverte 2.0 |
 | Desnível | Géoplateforme, RGE ALTI (até 5 req/s por IP) | Licence Ouverte 2.0 |
 
 - **Não troque o mapa por `tile.openstreetmap.org`.** A [política deles](https://operations.osmfoundation.org/policies/tiles/) proíbe baixar para uso offline.
@@ -156,7 +157,7 @@ O aparelho já tem fila, lotes de 1000 pontos e novas tentativas.
 ## Deploy na Vercel
 
 1. Suba o projeto para um repositório Git e importe na Vercel. O framework é detectado; não mude o comando de build, porque `npm run build` também gera o `sw.js`.
-2. Defina `APP_USER_AGENT` com seu contato e, para uso real, `ENABLE_DEMO_TRAILS=false`.
+2. Defina `APP_USER_AGENT` com seu contato.
 3. Depois do deploy, abra `/sw.js`: deve aparecer código, não erro 404.
 4. No telefone: abra o endereço, instale (iPhone: Compartilhar → Adicionar à Tela de Início), baixe uma trilha, ligue o modo avião e abra de novo.
 

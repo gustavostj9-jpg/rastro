@@ -31,9 +31,13 @@ export function applyUpdate(saved: Trail, update: TrailUpdate, inUse: boolean): 
   if (!update.trail || inUse) return { ...saved, ...status };
   const lostElevation = update.trail.elevation.gainM == null && saved.elevation.gainM != null
     && Math.abs(update.trail.distanceM - saved.distanceM) < 50;
-  return lostElevation
-    ? { ...update.trail, elevation: saved.elevation, durationMin: saved.durationMin }
-    : update.trail;
+  // O serviço de nomes falhou desta vez: não trocar um nome bom pelo provisório.
+  const lostName = update.trail.unnamed && update.trail.name.startsWith('Trilha sem nome');
+  return {
+    ...update.trail,
+    ...(lostElevation ? { elevation: saved.elevation, durationMin: saved.durationMin } : {}),
+    ...(lostName ? { name: saved.name } : {}),
+  };
 }
 
 async function pullUpdates(): Promise<{ failed: number; closed: string[] }> {

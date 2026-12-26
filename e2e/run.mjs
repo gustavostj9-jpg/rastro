@@ -17,7 +17,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let next;
 async function startServer() {
   next = spawn('node', ['node_modules/next/dist/bin/next', 'start', '-p', String(PORT)], {
-    env: { ...process.env, OVERPASS_URLS: 'http://localhost:4010/overpass', ENABLE_IGN_ELEVATION: 'false', SYNC_STORAGE: 'memory' }, stdio: 'ignore',
+    env: { ...process.env, OVERPASS_URLS: 'http://localhost:4010/overpass', ENABLE_IGN_ELEVATION: 'false', ENABLE_DEMO_TRAILS: 'true', SYNC_STORAGE: 'memory' }, stdio: 'ignore',
   });
   for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE)).ok) return; } catch { /* subindo */ } await sleep(250); }
   throw new Error('servidor não subiu');

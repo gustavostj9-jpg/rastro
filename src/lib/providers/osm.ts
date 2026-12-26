@@ -1,6 +1,7 @@
 import type { BBox, Difficulty, PointOfInterest, PoiKind, Position, RouteShape, Terrain, Trail, TrailSource } from '@/types';
 import { distance, estimateDurationMin, geometryLength, toLatLon } from '@/lib/geo';
 import { diffUpdate, type NearbyQuery, type TrailProvider } from './types';
+import { nameTrails } from './naming';
 import { withVersion } from './version';
 
 const SOURCE: TrailSource = { id: 'osm', label: 'OpenStreetMap', kind: 'community', licence: 'ODbL 1.0' };
@@ -83,6 +84,7 @@ export function normalizeRelation(el: OverpassElement, checkedAt = new Date().to
     id: `osm:relation:${el.id}`, source: SOURCE, sourceId: `relation/${el.id}`,
     officialSourceUrl: officialUrl && /^https?:\/\//.test(officialUrl) ? officialUrl : null,
     name: tags.name ?? tags.ref ?? `Trilha sem nome (OSM ${el.id})`,
+    ...(tags.name ?? tags.ref ? {} : { unnamed: true }),
     summary: tags.description ?? (tags.operator ? `Mantida por ${tags.operator}` : ''),
     region: tags.from && tags.to ? `${tags.from} → ${tags.to}` : '', countryCode: '',
     // O OSM não informa abertura de forma confiável. Dizer “aberta” seria inventar.
@@ -165,14 +167,15 @@ export class OsmProvider implements TrailProvider {
     const els = await this.query(
       `[out:json][timeout:10];(relation${route}["network"="lwn"](around:${at});relation${route}[!"network"](around:${at}););out meta geom 40;`,
       signal, 6 * 3600);
-    return els.map((e) => normalizeRelation(e)).filter((t) => t !== null);
+    return nameTrails(els.map((e) => normalizeRelation(e)).filter((t) => t !== null));
   }
 
   async getTrail(id: string, signal: AbortSignal) {
     const n = /^osm:relation:(\d{1,12})$/.exec(id)?.[1];
     if (!n) return null;
     const [el] = await this.query(`[out:json][timeout:10];relation(${n});out meta geom;`, signal, 3600);
-    return el ? normalizeRelation(el) : null;
+    const trail = el ? normalizeRelation(el) : null;
+    return trail && (await nameTrails([trail]))[0]!;
   }
 
   async getTrailUpdates(id: string, since: string | null, signal: AbortSignal) {

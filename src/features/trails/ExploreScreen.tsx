@@ -13,7 +13,7 @@ import { useSession } from '@/lib/session/store';
 import { activeFilters, applyFilters, searchTrails, useTrails } from './store';
 
 export function ExploreScreen() {
-  const { center, fromGps, trails, loading, error, savedOnly, sources, filters } = useTrails();
+  const { center, fromGps, trails, loading, error, savedOnly, sources, filters, details } = useTrails();
   const { fix, gpsOn, gpsError } = useSession();
   const map = useUi((s) => s.map);
   const [open, setOpen] = useState(true);
@@ -67,10 +67,11 @@ export function ExploreScreen() {
           {error && <Note action={<button className="link" onClick={() => void searchTrails(center, fromGps)}>Tentar de novo</button>}>{error}</Note>}
           {failed.length > 0 && <Note>Sem resposta de {failed.map((f) => f.label).join(', ')}. Pode haver outras trilhas aqui.</Note>}
           {unknownGain > 0 && <Note tone="plain" icon={<span />}>{unknownGain} {unknownGain === 1 ? 'trilha ficou' : 'trilhas ficaram'} de fora por não ter desnível informado.</Note>}
+          {filters.maxDurationH != null && shown.some((t) => t.elevation.gainM == null) && <Note tone="plain" icon={<span />}>Algumas durações não contam as subidas. Abra a trilha para ver o tempo real estimado.</Note>}
           {!loading && !shown.length && (n
             ? <p>Nenhuma trilha com esses filtros. <button className="link" onClick={() => openModal('filters')}>Mudar filtros</button></p>
             : <p>Nenhuma trilha encontrada aqui. Mova o mapa e toque em “Buscar nesta área”.</p>)}
-          <ul>{shown.map((t) => <li key={t.id}><TrailRow trail={t} from={fix} /></li>)}</ul>
+          <ul>{shown.map((t) => <li key={t.id}><TrailRow trail={details[t.id] ?? t} from={fix} /></li>)}</ul>
         </div>
       </section>
     </>
@@ -82,8 +83,8 @@ function TrailRow({ trail: t, from }: { trail: Trail; from: { lat: number; lon: 
     <button className="trail" onClick={() => go('trilha', t.id)}>
       <h3>{t.name}</h3>
       <p className="facts num">
-        <span>{fmtDistance(t.distanceM)}</span><span>{fmtDuration(t.durationMin)}</span>
-        <span>{t.elevation.gainM == null ? 'desnível não informado' : `↑ ${fmtMeters(t.elevation.gainM)}`}</span>
+        <span>{fmtDistance(t.distanceM)}</span><span>{fmtDuration(t.durationMin)}{t.elevation.gainM == null && ', sem contar as subidas'}</span>
+        {t.elevation.gainM != null && <span>↑ {fmtMeters(t.elevation.gainM)}</span>}
         {from && <span>a {fmtDistance(distance(from, toLatLon(t.start)))} de você</span>}
       </p>
       <p className="tags">

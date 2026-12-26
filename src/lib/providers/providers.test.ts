@@ -3,6 +3,7 @@ import type { Position, Trail } from '@/types';
 import { geometryLength } from '@/lib/geo';
 import { DemoProvider } from './demo';
 import { mergeTrails } from './merge';
+import { nameTrails } from './naming';
 import { normalizePoi, normalizeRelation, OsmProvider, stitch, type OverpassElement } from './osm';
 import type { TrailProvider } from './types';
 import { buildElevation } from '@/lib/elevation/ign';
@@ -47,6 +48,26 @@ describe('OpenStreetMap', () => {
   });
   it('recusa id malformado sem consultar a rede', async () => {
     expect(await new OsmProvider(['http://invalido'], 'x').getTrail('osm:relation:1);out;', signal)).toBeNull();
+  });
+});
+
+describe('nomes', () => {
+  const base = async () => ({ ...(await new DemoProvider().getTrail('demo:bosque-modelo'))!, unnamed: true, name: 'Trilha sem nome (OSM 1)' });
+  it('usa os municípios do início e do fim', async () => {
+    const t = await base();
+    const places = ['Fuilla', 'Vernet-les-Bains'];
+    expect((await nameTrails([t], async () => places.shift()!))[0]!.name).toBe('De Fuilla a Vernet-les-Bains');
+    expect((await nameTrails([t], async () => 'Casteil'))[0]!.name).toBe('Trilha em Casteil');
+  });
+  it('se o serviço falha ou trava, a trilha continua na lista', async () => {
+    const t = await base();
+    expect(await nameTrails([t], async () => { throw new Error('fora do ar'); })).toEqual([t]);
+    const hang = (_p: Position, s: AbortSignal) => new Promise<null>((_, no) => s.addEventListener('abort', () => no(s.reason)));
+    expect(await nameTrails([t], hang, 50)).toEqual([t]);
+  });
+  it('não mexe em trilha que tem nome', async () => {
+    const t = { ...(await base()), unnamed: undefined, name: 'Tour du Canigou' };
+    expect((await nameTrails([t], async () => 'X'))[0]!.name).toBe('Tour du Canigou');
   });
 });
 

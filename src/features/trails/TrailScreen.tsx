@@ -36,7 +36,7 @@ export function TrailScreen({ trail: t, id }: { trail: Trail | null; id: string 
               <Metric label="Subida">{fmtMeters(t.elevation.gainM)}</Metric>
               <Metric label="Descida">{fmtMeters(t.elevation.lossM)}</Metric>
             </dl>
-            {t.elevation.gainM == null && <p className="small muted">Sem desnível informado. A duração considera terreno plano: na subida leva mais.</p>}
+            {t.elevation.gainM == null && <p className="small muted">Desnível indisponível. A duração considera terreno plano: com subidas leva mais.</p>}
             <p className="tags"><StatusTag value={t.status} /><DifficultyTag value={t.difficulty} estimated={t.difficultyEstimated} /><span className="tag">{SHAPE_LABEL[t.shape]}</span><span className="tag">{TERRAIN_LABEL[t.terrain]}</span></p>
             {t.summary && <p>{t.summary}</p>}
             {t.elevation.profile.length > 2 && <Profile trail={t} />}
@@ -44,6 +44,7 @@ export function TrailScreen({ trail: t, id }: { trail: Trail | null; id: string 
               <Note key={w.id} tone={w.severity === 'danger' ? 'danger' : 'warn'} title={w.title}>{w.detail} <span className="small">({w.source}{w.official ? '' : ', não oficial'})</span></Note>
             ))}
             <p className="small muted">
+              {t.unnamed && <>Sem nome na fonte ({t.sourceId}); o nome acima foi composto pelo app.<br /></>}
               {SOURCE_KIND[t.source.kind]}: {t.source.label}{t.source.licence && `, ${t.source.licence}`}.<br />
               Conferido em {fmtDateTime(t.lastChecked)}{t.lastUpdated && `. Alterado na fonte em ${fmtDateTime(t.lastUpdated)}`}.
               {t.officialSourceUrl && <> <a href={t.officialSourceUrl} target="_blank" rel="noreferrer">Página da fonte</a></>}

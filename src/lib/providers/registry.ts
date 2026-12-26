@@ -17,7 +17,8 @@ function createProviders(): TrailProvider[] {
       .split(',').map((u) => u.trim()).filter(Boolean);
     list.push(new OsmProvider(urls, process.env.APP_USER_AGENT || 'Rastro/0.1'));
   }
-  if (process.env.ENABLE_DEMO_TRAILS !== 'false') list.push(new DemoProvider());
+  // Trilhas inventadas nunca entram num app publicado sem alguém pedir.
+  if (process.env.ENABLE_DEMO_TRAILS === 'true' || (process.env.NODE_ENV !== 'production' && process.env.ENABLE_DEMO_TRAILS !== 'false')) list.push(new DemoProvider());
   return list;
 }
 
