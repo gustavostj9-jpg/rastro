@@ -59,7 +59,7 @@ export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
   easy: 'Fácil', moderate: 'Moderada', hard: 'Difícil', expert: 'Muito difícil', unknown: 'Não informada',
 };
 export const SHAPE_LABEL: Record<RouteShape, string> = {
-  loop: 'Circular', out_and_back: 'Ida e volta', one_way: 'Só ida',
+  loop: 'Circular', out_and_back: 'Ida e volta', one_way: 'Só ida', branched: 'Com ramificações',
 };
 export const TERRAIN_LABEL: Record<Terrain, string> = {
   forest: 'Floresta', rock: 'Rocha', coast: 'Litoral', canyon: 'Cânion', mountain: 'Montanha', mixed: 'Misto',

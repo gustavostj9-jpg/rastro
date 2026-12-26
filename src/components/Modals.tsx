@@ -109,7 +109,7 @@ function FiltersDialog() {
       {limit('maxDurationH', 'Duração', [[2, 'até 2 h'], [4, 'até 4 h'], [7, 'até 7 h']])}
       {limit('maxGainM', 'Desnível de subida', [[200, 'até 200 m'], [500, 'até 500 m'], [1000, 'até 1000 m']])}
       <Options legend="Terreno" value={f.terrain} options={(['forest', 'mountain', 'rock', 'canyon', 'coast', 'mixed'] as const).map((d) => [d, TERRAIN_LABEL[d]])} onChange={(d) => patch({ terrain: toggle(f.terrain, d) })} />
-      <Options legend="Formato" value={f.shape} options={(['loop', 'out_and_back', 'one_way'] as const).map((d) => [d, SHAPE_LABEL[d]])} onChange={(d) => patch({ shape: toggle(f.shape, d) })} />
+      <Options legend="Formato" value={f.shape} options={(['loop', 'out_and_back', 'one_way', 'branched'] as const).map((d) => [d, SHAPE_LABEL[d]])} onChange={(d) => patch({ shape: toggle(f.shape, d) })} />
       <div className="btns">
         <button className="btn alt" disabled={!activeFilters(f)} onClick={() => useTrails.setState({ filters: NO_FILTERS })}>Limpar</button>
         <button className="btn" onClick={closeModal}>Ver trilhas</button>

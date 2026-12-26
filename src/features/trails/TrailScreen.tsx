@@ -41,7 +41,7 @@ export function TrailScreen({ trail: t, id }: { trail: Trail | null; id: string 
             {t.summary && <p>{t.summary}</p>}
             {t.elevation.profile.length > 2 && <Profile trail={t} />}
             {t.warnings.map((w) => (
-              <Note key={w.id} tone={w.severity === 'danger' ? 'danger' : 'warn'} title={w.title}>{w.detail} <span className="small">({w.source}{w.official ? '' : ', não oficial'})</span></Note>
+              <Note key={w.id} tone={w.severity === 'danger' ? 'danger' : w.severity === 'info' ? 'plain' : 'warn'} title={w.title}>{w.detail} <span className="small">({w.source}{w.official ? '' : ', não oficial'})</span></Note>
             ))}
             <p className="small muted">
               {t.unnamed && <>Sem nome na fonte ({t.sourceId}); o nome acima foi composto pelo app.<br /></>}

@@ -28,7 +28,7 @@ create table trail (
   status               text not null check (status in ('open','partially_closed','closed','unknown')),
   difficulty           text not null check (difficulty in ('easy','moderate','hard','expert','unknown')),
   difficulty_estimated boolean not null default false,
-  shape                text not null check (shape in ('loop','out_and_back','one_way')),
+  shape                text not null check (shape in ('loop','out_and_back','one_way','branched')),
   terrain              text not null,
   distance_m           integer not null,
   duration_min         integer not null,

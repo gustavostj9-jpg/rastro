@@ -12,7 +12,7 @@ export interface LatLon {
 export type SourceKind = 'official' | 'community' | 'demo';
 export type TrailStatus = 'open' | 'partially_closed' | 'closed' | 'unknown';
 export type Difficulty = 'easy' | 'moderate' | 'hard' | 'expert' | 'unknown';
-export type RouteShape = 'loop' | 'out_and_back' | 'one_way';
+export type RouteShape = 'loop' | 'out_and_back' | 'one_way' | 'branched';
 export type Terrain = 'forest' | 'rock' | 'coast' | 'canyon' | 'mountain' | 'mixed';
 
 export interface TrailSource {

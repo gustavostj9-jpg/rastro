@@ -34,6 +34,26 @@ describe('OpenStreetMap', () => {
   it('avisa quando o traçado tem lacunas', () => {
     expect(normalizeRelation(rel({ name: 'x' }, [A, C]))!.warnings[0]!.title).toMatch(/interrupções/);
   });
+  it('trilha com bifurcações vira um percurso contínuo, sem falso aviso de interrupção', () => {
+    // Sentier Lambert Narach (relação 1741874, ODbL), reduzido: acesso, anel, desvio e um toco de 8 m.
+    const J1: Position = [2.7264178, 42.7040917], S: Position = [2.725824, 42.706848], J2: Position = [2.7139932, 42.7206342], J3: Position = [2.7053935, 42.7293226];
+    const main: Position[] = [[2.7255803, 42.6992341], J1, S, [2.7204278, 42.7163817], J2, [2.7058171, 42.7219752], J3];
+    const spur: Position[] = [[2.715974, 42.709987], [2.72282, 42.7051937], J1];
+    const ring: Position[] = [[2.7053, 42.7293], [2.7109163, 42.7310196], [2.7122417, 42.7277849], J2]; // ponta a ~8 m de J3
+    const t = normalizeRelation(rel({ name: 'Narach' }, [main, [[2.7258291, 42.7069171], S], spur, ring]))!;
+    expect(t.shape).toBe('branched');
+    expect(t.warnings.map((w) => w.severity)).toEqual(['info']);
+    expect(t.geometry.coordinates).toHaveLength(1);
+    expect(t.start).toEqual(t.end);
+    const once = geometryLength([main, spur, ring]);
+    const twice = geometryLength([main.slice(0, 5), spur]); // acesso e desvio: ida e volta
+    expect(Math.abs(t.distanceM - once - twice)).toBeLessThan(40);
+  });
+  it('partes realmente separadas continuam com aviso', () => {
+    const t = normalizeRelation(rel({ name: 'x' }, [A, C]))!;
+    expect(t.shape).toBe('one_way');
+    expect(t.warnings[0]!.detail).toMatch(/2 partes/);
+  });
   it('a versão só muda quando o conteúdo muda', () => {
     const a = normalizeRelation(rel({ name: 'x' }, [A, B, C]), '2026-01-01T00:00:00Z')!;
     const b = normalizeRelation(rel({ name: 'x' }, [A, B, C]), '2026-02-01T00:00:00Z')!;

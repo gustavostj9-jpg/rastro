@@ -1,5 +1,6 @@
 import type { BBox, Difficulty, PointOfInterest, PoiKind, Position, RouteShape, Terrain, Trail, TrailSource } from '@/types';
 import { distance, estimateDurationMin, geometryLength, toLatLon } from '@/lib/geo';
+import { analyzeNetwork } from '@/lib/geo/network';
 import { diffUpdate, type NearbyQuery, type TrailProvider } from './types';
 import { nameTrails } from './naming';
 import { withVersion } from './version';
@@ -66,16 +67,21 @@ export function normalizeRelation(el: OverpassElement, checkedAt = new Date().to
   const ways = el.members
     .filter((m) => m.type === 'way' && m.geometry && !SKIP_ROLES.test(m.role))
     .map((m) => m.geometry!.filter((g) => g != null).map((g): Position => [g.lon, g.lat]));
-  const lines = stitch(ways);
-  if (!lines.length) return null;
+  const stitched = stitch(ways);
+  if (!stitched.length) return null;
+  if (geometryLength(stitched) > MAX_LENGTH_M) return null;
+  const net = analyzeNetwork(stitched);
+  const branched = stitched.length > 1 && net.components === 1 && net.lines.length > 1;
+  // Com percurso contínuo, distância, desnível e avanço passam a valer para a caminhada inteira.
+  const lines = net.tour ? [net.tour] : stitched;
   const distanceM = Math.round(geometryLength(lines));
-  if (distanceM < 300 || distanceM > MAX_LENGTH_M) return null;
+  if (distanceM < 300) return null;
 
   const start = lines[0]![0]!;
   const lastLine = lines[lines.length - 1]!;
   const end = lastLine[lastLine.length - 1]!;
   const closed = distance(toLatLon(start), toLatLon(end)) < 150;
-  const shape: RouteShape = tags.roundtrip === 'yes' || closed ? 'loop' : 'one_way';
+  const shape: RouteShape = branched ? 'branched' : tags.roundtrip === 'yes' || closed ? 'loop' : 'one_way';
   const sac = tags.sac_scale ? SAC[tags.sac_scale] : undefined;
   const officialUrl = tags.website ?? tags.url ?? null;
   const terrain: Terrain = 'mixed';
@@ -94,9 +100,15 @@ export function normalizeRelation(el: OverpassElement, checkedAt = new Date().to
     geometry: { type: 'MultiLineString', coordinates: lines },
     elevation: { gainM: null, lossM: null, minM: null, maxM: null, profile: [], source: null },
     start, end,
-    warnings: lines.length > 1
+    warnings: branched
+      ? [{ id: `osm-${el.id}-branches`, severity: 'info', title: 'Trilha com ramificações',
+           detail: net.tour
+             ? 'Distância, subida e tempo são para percorrer todos os trechos e voltar ao início. Você pode fazer só uma parte.'
+             : 'A distância soma os trechos uma vez cada. A caminhada real pode ser maior, por repetir trechos.',
+           source: SOURCE.label, official: false, updatedAt: checkedAt.slice(0, 10) }]
+      : net.components > 1
       ? [{ id: `osm-${el.id}-gaps`, severity: 'caution', title: 'Traçado com interrupções',
-           detail: `A fonte tem ${lines.length} trechos que não se conectam. Confira num mapa oficial.`,
+           detail: `A fonte tem ${net.components} partes que não se conectam. Confira num mapa oficial.`,
            source: SOURCE.label, official: false, updatedAt: checkedAt.slice(0, 10) }]
       : [],
     lastUpdated: el.timestamp ?? null, lastChecked: checkedAt,

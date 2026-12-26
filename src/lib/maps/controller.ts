@@ -135,7 +135,7 @@ export class MapController {
     if (!trail) { this.push('planned', fc()); this.push('ends', fc()); return; }
     this.push('planned', fc([feat(trail.geometry, { closed: trail.status === 'closed' })]));
     const ends = [feat({ type: 'Point', coordinates: trail.start }, { kind: 'start' })];
-    if (trail.shape !== 'loop') ends.unshift(feat({ type: 'Point', coordinates: trail.end }, { kind: 'end' }));
+    if (trail.shape !== 'loop' && trail.shape !== 'branched') ends.unshift(feat({ type: 'Point', coordinates: trail.end }, { kind: 'end' }));
     for (const w of trail.warnings) if (w.location) ends.push(feat({ type: 'Point', coordinates: w.location }, { kind: 'danger' }));
     this.push('ends', fc(ends));
   }
