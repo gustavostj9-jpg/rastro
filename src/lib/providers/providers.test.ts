@@ -49,6 +49,18 @@ describe('OpenStreetMap', () => {
     const twice = geometryLength([main.slice(0, 5), spur]); // acesso e desvio: ida e volta
     expect(Math.abs(t.distanceM - once - twice)).toBeLessThan(40);
   });
+  it('caminhos paralelos que não fecham em ponto único também viram percurso', () => {
+    // Dois caminhos entre X e Y mais um terceiro: três saídas em cada cruzamento.
+    const at = (x: number, y: number): Position => [2.7 + x * 1e-3, 42.7 + y * 1e-3];
+    const main = [at(0, 0), at(2, 0), at(4, 0), at(6, 0)];
+    const up = [at(2, 0), at(3, 2), at(4, 0)], down = [at(2, 0), at(3, -1), at(4, 0)];
+    const t = normalizeRelation(rel({ name: 'x' }, [main, up, down]))!;
+    expect(t.shape).toBe('branched');
+    expect(t.start).toEqual(t.end);
+    const all = geometryLength([main, up, down]);
+    expect(t.distanceM).toBeGreaterThan(all);
+    expect(t.distanceM).toBeLessThan(all * 2);
+  });
   it('partes realmente separadas continuam com aviso', () => {
     const t = normalizeRelation(rel({ name: 'x' }, [A, C]))!;
     expect(t.shape).toBe('one_way');

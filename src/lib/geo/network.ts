@@ -63,9 +63,9 @@ const degrees = (edges: Edge[]) => {
   return d;
 };
 
-function reach(edges: Edge[], from: string, skip?: Edge): Set<string> {
+function reach(edges: Edge[], from: string): Set<string> {
   const adj = new Map<string, string[]>();
-  for (const e of edges) if (e !== skip) {
+  for (const e of edges) {
     adj.set(e.a, [...(adj.get(e.a) ?? []), e.b]);
     adj.set(e.b, [...(adj.get(e.b) ?? []), e.a]);
   }
@@ -74,10 +74,45 @@ function reach(edges: Edge[], from: string, skip?: Edge): Set<string> {
   return seen;
 }
 
-/** Circuito de Euler (Hierholzer). Trechos sem alternativa são percorridos na ida e na volta. */
+/** Caminho mais curto de `from` até o alvo mais próximo, como lista de trechos. */
+function shortestTo(edges: Edge[], from: string, targets: Set<string>): { to: string; via: Edge[] } | null {
+  const adj = new Map<string, Edge[]>();
+  for (const e of edges) { adj.set(e.a, [...(adj.get(e.a) ?? []), e]); adj.set(e.b, [...(adj.get(e.b) ?? []), e]); }
+  const dist = new Map([[from, 0]]), prev = new Map<string, { v: string; e: Edge }>(), done = new Set<string>();
+  for (;;) {
+    let v: string | null = null, best = Infinity;
+    for (const [k, d] of dist) if (!done.has(k) && d < best) { v = k; best = d; }
+    if (v == null) return null;
+    done.add(v);
+    if (v !== from && targets.has(v)) {
+      const via: Edge[] = [];
+      for (let c = v; c !== from; ) { const p = prev.get(c)!; via.push(p.e); c = p.v; }
+      return { to: v, via };
+    }
+    for (const e of adj.get(v) ?? []) {
+      const n = e.a === v ? e.b : e.a, d = best + e.len;
+      if (d < (dist.get(n) ?? Infinity)) { dist.set(n, d); prev.set(n, { v, e }); }
+    }
+  }
+}
+
+/**
+ * Percurso que cobre todos os trechos e fecha no início. Num cruzamento com número ímpar de saídas é
+ * inevitável repetir algum trecho: repete os mais curtos entre cruzamentos assim e segue o circuito de Euler.
+ */
 function buildTour(edges: Edge[], start: string): Position[] | null {
-  const walk = edges.flatMap((e) => (e.a !== e.b && !reach(edges, e.a, e).has(e.b) ? [e, { ...e }] : [e]));
-  if ([...degrees(walk).values()].some((n) => n % 2)) return null;
+  const odd = new Set([...degrees(edges)].filter(([, n]) => n % 2).map(([v]) => v));
+  const repeated = new Set<Edge>();
+  while (odd.size) {
+    const v = odd.has(start) ? start : [...odd][0]!;
+    odd.delete(v);
+    const path = shortestTo(edges, v, odd);
+    if (!path) return null;
+    odd.delete(path.to);
+    // Repetir duas vezes o mesmo trecho extra se anula.
+    for (const e of path.via) if (!repeated.delete(e)) repeated.add(e);
+  }
+  const walk = [...edges, ...[...repeated].map((e) => ({ ...e }))];
   const adj = new Map<string, Edge[]>();
   for (const e of walk) { adj.set(e.a, [...(adj.get(e.a) ?? []), e]); if (e.a !== e.b) adj.set(e.b, [...(adj.get(e.b) ?? []), e]); }
   const used = new Set<Edge>();
