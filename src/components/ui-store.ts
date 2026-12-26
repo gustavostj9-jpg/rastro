@@ -9,9 +9,11 @@ interface UiState {
   /** O mapa acompanha a posição até a pessoa arrastar. */
   follow: boolean;
   map: MapController | null;
+  /** O aparelho não conseguiu abrir o mapa (sem WebGL2). O resto do app continua. */
+  mapFailed: boolean;
   toast: string | null;
 }
-export const useUi = create<UiState>()(() => ({ modal: null, follow: false, map: null, toast: null }));
+export const useUi = create<UiState>()(() => ({ modal: null, follow: false, map: null, mapFailed: false, toast: null }));
 export const openModal = (modal: Modal) => useUi.setState({ modal });
 export const closeModal = () => useUi.setState({ modal: null });
 

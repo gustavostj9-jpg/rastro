@@ -23,13 +23,21 @@ export function MapCanvas({ screen, trail }: { screen: Screen; trail: Trail | nu
   const { fix, points, markers, returnPath } = useSession();
 
   useEffect(() => {
-    const c = new MapController(box.current!, {
-      onTrail: (id) => go('trilha', id),
-      onPoi: (id) => openModal({ poi: id }),
-      onMarker: (id) => openModal({ marker: id }),
-      onUserPan: () => useUi.setState({ follow: false }),
-    });
-    useUi.setState({ map: c });
+    let c: MapController;
+    try {
+      c = new MapController(box.current!, {
+        onTrail: (id) => go('trilha', id),
+        onPoi: (id) => openModal({ poi: id }),
+        onMarker: (id) => openModal({ marker: id }),
+        onUserPan: () => useUi.setState({ follow: false }),
+      });
+    } catch (e) {
+      // Sem mapa, a pessoa ainda precisa de GPS, volta guiada, guia e SOS: nunca derrubar o app.
+      console.warn('[mapa]', e);
+      useUi.setState({ mapFailed: true });
+      return;
+    }
+    useUi.setState({ map: c, mapFailed: false });
     return () => { useUi.setState({ map: null }); c.destroy(); };
   }, []);
 

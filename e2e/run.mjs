@@ -181,6 +181,15 @@ try {
   check('localização negada: explica e continua utilizável', await q.getByText('Localização bloqueada. Libere').waitFor({ timeout: 6000 }).then(() => true, () => false) && await q.getByText('Volta do Mirante Fictício').isVisible());
   await q.screenshot({ path: `${OUT}23-gps-negado.png` });
   await denied.close();
+  // ---- Aparelho sem WebGL ----
+  const noGl = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, channel: process.env.CHROMIUM ? undefined : 'chrome', args: ['--disable-gpu', '--disable-3d-apis'] });
+  const w = await (await noGl.newContext({ ...opts, permissions: ['geolocation'], geolocation: { latitude: line[0][1], longitude: line[0][0], accuracy: 8 } })).newPage();
+  await w.goto(BASE); await w.getByRole('button', { name: 'Entendi' }).click();
+  const okNoGl = await w.getByText('O mapa não abre neste navegador').waitFor({ timeout: 8000 }).then(() => true, () => false);
+  await w.locator('.nav button').nth(2).click(); await w.getByRole('button', { name: 'Gravar caminhada livre' }).click();
+  check('sem WebGL: avisa, e registro e SOS funcionam', okNoGl && await w.getByRole('button', { name: 'Voltar ao início' }).waitFor({ timeout: 6000 }).then(() => true, () => false) && await w.getByRole('button', { name: 'Emergência' }).isVisible());
+  await w.screenshot({ path: `${OUT}24-sem-webgl.png` });
+  await noGl.close();
   check('nenhum erro de JavaScript na jornada', errors.length === 0, errors.slice(0, 5).join(' | '));
 } catch (e) {
   failures++; console.error(e);

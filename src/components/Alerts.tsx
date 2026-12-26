@@ -14,10 +14,12 @@ export function Alerts({ screen }: { screen: Screen }) {
   const update = usePwa((s) => s.updateWaiting);
   const closed = useSync((s) => s.closed);
   const toast = useUi((s) => s.toast);
+  const mapFailed = useUi((s) => s.mapFailed);
   const online = useOnline();
   const list = [
     storageError && <Note key="st" tone="danger" title="Falha ao salvar">{storageError}</Note>,
     lockedByOtherTab && <Note key="lk" tone="danger" title="Aberto em outra aba">Outra aba está gravando esta trilha. Volte para ela ou feche-a e recarregue esta página.</Note>,
+    mapFailed && ['', 'mapa', 'trilha', 'minha-trilha'].includes(screen) && <Note key="mp" title="O mapa não abre neste navegador">Falta aceleração gráfica (WebGL2). GPS, volta ao início e emergência continuam funcionando. Atualize o navegador ou tente outro.</Note>,
     closed.length > 0 && screen === 'offline' && <Note key="c" tone="danger" title="Trilha fechada">{closed.join(', ')}. A informação veio na última sincronização.</Note>,
     // Nunca oferecer recarregar durante uma atividade.
     update && !activity && <Note key="u" title="Nova versão disponível" action={<button className="link" onClick={applyUpdateNow}>Atualizar</button>} />,
