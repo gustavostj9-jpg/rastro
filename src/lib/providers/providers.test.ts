@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import type { Position, Trail } from '@/types';
+import { geometryLength } from '@/lib/geo';
+import { DemoProvider } from './demo';
+import { mergeTrails } from './merge';
+import { normalizePoi, normalizeRelation, OsmProvider, stitch, type OverpassElement } from './osm';
+import type { TrailProvider } from './types';
+import { buildElevation } from '@/lib/elevation/ign';
+
+const signal = new AbortController().signal;
+
+describe('OpenStreetMap', () => {
+  // Trechos reais da relação 8292781 (ODbL), na ordem embaralhada em que o Overpass os devolve.
+  const A: Position[] = [[2.526167, 42.5173232], [2.5260508, 42.5176373], [2.5259274, 42.5177796]];
+  const B: Position[] = [[2.509063, 42.5188971], [2.5151718, 42.5143277], [2.5188678, 42.5156702], [2.524466, 42.5169927], [2.5259274, 42.5177796]];
+  const C: Position[] = [[2.4960039, 42.5294202], [2.4884287, 42.5181966], [2.5089876, 42.5189419], [2.509063, 42.5188971]];
+
+  it('costura trechos fora de ordem e invertidos sem inventar ligação', () => {
+    const lines = stitch([A, B, C]);
+    expect(lines).toHaveLength(1);
+    expect(geometryLength(lines)).toBeCloseTo(geometryLength([A, B, C]), 0);
+    expect(stitch([A, C])).toHaveLength(2);
+  });
+  const rel = (tags: Record<string, string>, ways: Position[][]): OverpassElement => ({
+    type: 'relation', id: 8292781, tags, timestamp: '2026-05-01T00:00:00Z',
+    members: ways.map((w, i) => ({ type: 'way', ref: i, role: '', geometry: w.map(([lon, lat]) => ({ lat, lon })) })),
+  });
+  it('normaliza sem afirmar que a trilha está aberta', () => {
+    const t = normalizeRelation(rel({ name: 'Teste', sac_scale: 'demanding_mountain_hiking', website: 'javascript:alert(1)' }, [A, B, C]))!;
+    expect(t).toMatchObject({ id: 'osm:relation:8292781', status: 'unknown', difficulty: 'hard', difficultyEstimated: false, officialSourceUrl: null });
+    expect(t.elevation.gainM).toBeNull();
+  });
+  it('avisa quando o traçado tem lacunas', () => {
+    expect(normalizeRelation(rel({ name: 'x' }, [A, C]))!.warnings[0]!.title).toMatch(/interrupções/);
+  });
+  it('a versão só muda quando o conteúdo muda', () => {
+    const a = normalizeRelation(rel({ name: 'x' }, [A, B, C]), '2026-01-01T00:00:00Z')!;
+    const b = normalizeRelation(rel({ name: 'x' }, [A, B, C]), '2026-02-01T00:00:00Z')!;
+    const c = normalizeRelation(rel({ name: 'y' }, [A, B, C]), '2026-02-01T00:00:00Z')!;
+    expect(a.version).toBe(b.version);
+    expect(c.version).not.toBe(a.version);
+  });
+  it('nascente sem indicação de potável recebe aviso', () => {
+    const p = normalizePoi({ type: 'node', id: 1, lat: 42, lon: 2, tags: { natural: 'spring' } })!;
+    expect(p.kind).toBe('water');
+    expect(p.note).toMatch(/não confirmada/);
+  });
+  it('recusa id malformado sem consultar a rede', async () => {
+    expect(await new OsmProvider(['http://invalido'], 'x').getTrail('osm:relation:1);out;', signal)).toBeNull();
+  });
+});
+
+describe('demonstração e junção', () => {
+  const demo = new DemoProvider();
+  it('cumpre o contrato e se declara fictícia', async () => {
+    const near = await demo.searchNearby({ lat: 42.54, lon: 2.4, radiusM: 60_000 });
+    expect(near.length).toBeGreaterThanOrEqual(4);
+    for (const t of near) {
+      expect(t.source.kind).toBe('demo');
+      expect(t.distanceM).toBeGreaterThan(500);
+      expect(Math.abs(geometryLength(t.geometry.coordinates) - t.distanceM)).toBeLessThan(2);
+    }
+    const same = await demo.getTrailUpdates(near[0]!.id, near[0]!.version);
+    expect(same).toMatchObject({ changed: false });
+  });
+  it('a fonte oficial vence a repetida', async () => {
+    const [t] = await (demo as TrailProvider).searchNearby({ lat: 42.547, lon: 2.392, radiusM: 5000 }, signal);
+    const official: Trail = { ...t!, id: 'park:1', source: { id: 'park', label: 'Parque', kind: 'official' }, name: t!.name.toUpperCase() };
+    expect(mergeTrails([t!, official]).map((x) => x.id)).toEqual(['park:1']);
+  });
+});
+
+it('altimetria com dado ausente é descartada, não vira desnível falso', () => {
+  const s = [{ at: 0 }, { at: 100 }, { at: 200 }];
+  expect(buildElevation(s, [654.92, 888.9, 2780.61])).toMatchObject({ minM: 655, maxM: 2781, gainM: 2126 });
+  expect(buildElevation(s, [600, -99999, 700])).toBeNull();
+});
