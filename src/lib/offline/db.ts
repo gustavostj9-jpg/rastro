@@ -45,6 +45,7 @@ export const DB_NAME = 'rastro';
 /**
  * Versão do esquema local. Para mudar: some 1 e acrescente um bloco `if (from < N)`.
  * Nunca edite blocos já publicados e nunca apague dados de atividade numa migração.
+ * Só acrescente: enquanto a pessoa não toca em "Atualizar", a versão antiga do app ainda abre este banco.
  */
 export const DB_VERSION = 2;
 
@@ -52,7 +53,15 @@ let connection: Promise<IDBPDatabase<RastroDB>> | null = null;
 
 export function db(): Promise<IDBPDatabase<RastroDB>> {
   if (typeof indexedDB === 'undefined') return Promise.reject(new Error('Armazenamento local indisponível'));
+  const lifecycle = {
+    blocking(_cur: number, _next: number | null, event: IDBVersionChangeEvent) {
+      (event.target as IDBDatabase | null)?.close();
+      connection = null;
+    },
+    terminated() { connection = null; },
+  };
   connection ??= openDB<RastroDB>(DB_NAME, DB_VERSION, {
+    ...lifecycle,
     upgrade(d, from) {
       if (from < 1) {
         d.createObjectStore('tiles', { keyPath: 'key' });
@@ -73,11 +82,10 @@ export function db(): Promise<IDBPDatabase<RastroDB>> {
         d.createObjectStore('outbox', { keyPath: 'id' });
       }
     },
-    blocking(_cur, _next, event) {
-      (event.target as IDBDatabase | null)?.close();
-      connection = null;
-    },
-    terminated() { connection = null; },
+  }).catch((e: unknown) => {
+    // Banco já atualizado por uma versão mais nova do app: abre como está, em vez de parar de gravar.
+    if ((e as DOMException | null)?.name === 'VersionError') return openDB<RastroDB>(DB_NAME, undefined, lifecycle);
+    throw e;
   }).catch((e: unknown) => { connection = null; throw e; });
   return connection;
 }
